@@ -1,16 +1,18 @@
 import { Bone, Brain, Eye, HeartPulse, Baby, Scissors } from "lucide-react";
 import { motion } from "framer-motion";
+import { useLanguage } from "@/contexts/LanguageContext";
 
-const services = [
-  { icon: HeartPulse, name: "Cardiology", desc: "Heart health & diagnostics" },
-  { icon: Brain, name: "Neurology", desc: "Brain & nerve care" },
-  { icon: Bone, name: "Orthopedics", desc: "Bones & joint treatment" },
-  { icon: Eye, name: "Ophthalmology", desc: "Vision & eye care" },
-  { icon: Baby, name: "Pediatrics", desc: "Children's healthcare" },
-  { icon: Scissors, name: "Surgery", desc: "Advanced surgical procedures" },
-];
+const icons = [HeartPulse, Brain, Bone, Eye, Baby, Scissors];
 
 const ServicesSection = () => {
+  const { t } = useLanguage();
+
+  const services = icons.map((icon, i) => ({
+    icon,
+    name: t(`services.${i}.name`),
+    desc: t(`services.${i}.desc`),
+  }));
+
   return (
     <section id="services" className="py-20 bg-secondary/50">
       <div className="container mx-auto px-4">
@@ -21,19 +23,17 @@ const ServicesSection = () => {
           transition={{ duration: 0.5 }}
           className="text-center max-w-2xl mx-auto mb-16"
         >
-          <p className="text-sm font-semibold text-primary uppercase tracking-wider mb-3">Our Services</p>
+          <p className="text-sm font-semibold text-primary uppercase tracking-wider mb-3">{t("services.tag")}</p>
           <h2 className="text-3xl md:text-4xl font-extrabold text-foreground mb-4">
-            Comprehensive Medical <span className="text-gradient">Services</span>
+            {t("services.title1")} <span className="text-gradient">{t("services.title2")}</span>
           </h2>
-          <p className="text-muted-foreground">
-            From routine check-ups to specialized treatments, we cover all your healthcare needs.
-          </p>
+          <p className="text-muted-foreground">{t("services.desc")}</p>
         </motion.div>
 
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
           {services.map((s, i) => (
             <motion.div
-              key={s.name}
+              key={i}
               initial={{ opacity: 0, scale: 0.9 }}
               whileInView={{ opacity: 1, scale: 1 }}
               viewport={{ once: true, margin: "-40px" }}

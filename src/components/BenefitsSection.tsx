@@ -1,16 +1,18 @@
 import { Heart, Stethoscope, CalendarCheck, ShieldCheck, Activity, Pill } from "lucide-react";
 import { motion } from "framer-motion";
+import { useLanguage } from "@/contexts/LanguageContext";
 
-const benefits = [
-  { icon: Stethoscope, title: "Expert Specialists", description: "Access to board-certified doctors across 20+ medical specialties." },
-  { icon: CalendarCheck, title: "Easy Scheduling", description: "Book appointments online in seconds. No waiting on hold." },
-  { icon: ShieldCheck, title: "Secure Records", description: "Your medical data is encrypted and accessible only to you and your doctor." },
-  { icon: Activity, title: "Real-time Monitoring", description: "Track your health metrics and get personalized insights." },
-  { icon: Pill, title: "E-Prescriptions", description: "Get prescriptions sent directly to your preferred pharmacy." },
-  { icon: Heart, title: "Personalized Care", description: "Treatment plans tailored to your unique health profile." },
-];
+const icons = [Stethoscope, CalendarCheck, ShieldCheck, Activity, Pill, Heart];
 
 const BenefitsSection = () => {
+  const { t } = useLanguage();
+
+  const benefits = icons.map((icon, i) => ({
+    icon,
+    title: t(`benefits.${i}.title`),
+    description: t(`benefits.${i}.desc`),
+  }));
+
   return (
     <section id="benefits" className="py-20 bg-background">
       <div className="container mx-auto px-4">
@@ -21,19 +23,17 @@ const BenefitsSection = () => {
           transition={{ duration: 0.5 }}
           className="text-center max-w-2xl mx-auto mb-16"
         >
-          <p className="text-sm font-semibold text-primary uppercase tracking-wider mb-3">Why Choose Us</p>
+          <p className="text-sm font-semibold text-primary uppercase tracking-wider mb-3">{t("benefits.tag")}</p>
           <h2 className="text-3xl md:text-4xl font-extrabold text-foreground mb-4">
-            Healthcare That Puts <span className="text-gradient">You First</span>
+            {t("benefits.title1")} <span className="text-gradient">{t("benefits.title2")}</span>
           </h2>
-          <p className="text-muted-foreground">
-            We combine advanced technology with compassionate care to deliver the best healthcare experience.
-          </p>
+          <p className="text-muted-foreground">{t("benefits.desc")}</p>
         </motion.div>
 
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
           {benefits.map((b, i) => (
             <motion.div
-              key={b.title}
+              key={i}
               initial={{ opacity: 0, y: 30 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, margin: "-50px" }}
