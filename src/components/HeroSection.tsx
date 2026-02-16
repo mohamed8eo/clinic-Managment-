@@ -1,8 +1,9 @@
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { ArrowRight, Shield, Clock, Users } from "lucide-react";
+import { ArrowRight, ArrowLeft, Shield, Clock, Users } from "lucide-react";
 import { motion } from "framer-motion";
 import heroImage from "@/assets/hero-clinic.jpg";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 const fadeUp = {
   hidden: { opacity: 0, y: 30 },
@@ -14,6 +15,9 @@ const fadeUp = {
 };
 
 const HeroSection = () => {
+  const { t, lang } = useLanguage();
+  const Arrow = lang === "ar" ? ArrowLeft : ArrowRight;
+
   return (
     <section className="relative pt-24 pb-16 md:pt-32 md:pb-24 overflow-hidden">
       <div className="absolute inset-0 bg-hero-gradient-subtle -z-10" />
@@ -26,31 +30,31 @@ const HeroSection = () => {
           <div className="space-y-8">
             <motion.div variants={fadeUp} initial="hidden" animate="visible" custom={0} className="inline-flex items-center gap-2 rounded-full bg-secondary px-4 py-1.5 text-sm font-medium text-secondary-foreground">
               <Shield className="w-4 h-4" />
-              Trusted by 10,000+ patients
+              {t("hero.badge")}
             </motion.div>
             <motion.h1 variants={fadeUp} initial="hidden" animate="visible" custom={1} className="text-4xl md:text-5xl lg:text-6xl font-extrabold leading-tight">
-              Your Health, <br />
-              <span className="text-gradient">Our Priority</span>
+              {t("hero.title1")} <br />
+              <span className="text-gradient">{t("hero.title2")}</span>
             </motion.h1>
             <motion.p variants={fadeUp} initial="hidden" animate="visible" custom={2} className="text-lg text-muted-foreground max-w-lg">
-              Experience modern healthcare with compassionate doctors, cutting-edge technology, and personalized treatment plans designed around you.
+              {t("hero.desc")}
             </motion.p>
             <motion.div variants={fadeUp} initial="hidden" animate="visible" custom={3} className="flex flex-wrap gap-4">
               <Button size="lg" asChild>
                 <Link to="/auth?mode=signup">
-                  Book Appointment <ArrowRight className="ml-2 w-4 h-4" />
+                  {t("hero.bookBtn")} <Arrow className="ms-2 w-4 h-4" />
                 </Link>
               </Button>
               <Button size="lg" variant="outline" asChild>
-                <a href="#services">Explore Services</a>
+                <a href="#services">{t("hero.exploreBtn")}</a>
               </Button>
             </motion.div>
 
             <motion.div variants={fadeUp} initial="hidden" animate="visible" custom={4} className="flex gap-8 pt-4">
               {[
-                { icon: Users, label: "Expert Doctors", value: "50+" },
-                { icon: Clock, label: "Years Experience", value: "15+" },
-                { icon: Shield, label: "Patient Rating", value: "4.9★" },
+                { icon: Users, label: t("hero.stat.doctors"), value: t("hero.stat.doctorsVal") },
+                { icon: Clock, label: t("hero.stat.experience"), value: t("hero.stat.experienceVal") },
+                { icon: Shield, label: t("hero.stat.rating"), value: t("hero.stat.ratingVal") },
               ].map((stat) => (
                 <div key={stat.label} className="text-center">
                   <div className="text-2xl font-bold text-foreground">{stat.value}</div>
@@ -67,7 +71,7 @@ const HeroSection = () => {
             className="relative"
           >
             <div className="rounded-2xl overflow-hidden card-shadow">
-              <img src={heroImage} alt="Modern clinic consultation" className="w-full h-auto object-cover" />
+              <img src={heroImage} alt={t("hero.imgAlt")} className="w-full h-auto object-cover" />
             </div>
             <motion.div
               initial={{ opacity: 0, x: -30, y: 20 }}
@@ -79,8 +83,8 @@ const HeroSection = () => {
                 <Clock className="w-5 h-5 text-primary-foreground" />
               </div>
               <div>
-                <div className="text-sm font-semibold text-foreground">24/7 Available</div>
-                <div className="text-xs text-muted-foreground">Emergency care anytime</div>
+                <div className="text-sm font-semibold text-foreground">{t("hero.available")}</div>
+                <div className="text-xs text-muted-foreground">{t("hero.emergency")}</div>
               </div>
             </motion.div>
           </motion.div>

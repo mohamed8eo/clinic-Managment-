@@ -3,11 +3,14 @@ import { Button } from "@/components/ui/button";
 import { Heart, Menu, X } from "lucide-react";
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import { useLanguage } from "@/contexts/LanguageContext";
+import LanguageToggle from "@/components/LanguageToggle";
 
 const Navbar = () => {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const location = useLocation();
+  const { t } = useLanguage();
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 20);
@@ -16,7 +19,7 @@ const Navbar = () => {
   }, []);
 
   const handleAnchor = (e: React.MouseEvent<HTMLAnchorElement>, hash: string) => {
-    if (location.pathname !== "/") return; // let normal nav happen
+    if (location.pathname !== "/") return;
     e.preventDefault();
     document.querySelector(hash)?.scrollIntoView({ behavior: "smooth" });
     setMobileOpen(false);
@@ -38,23 +41,27 @@ const Navbar = () => {
         </Link>
 
         <div className="hidden md:flex items-center gap-8">
-          <a href="#services" onClick={(e) => handleAnchor(e, "#services")} className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">Services</a>
-          <a href="#benefits" onClick={(e) => handleAnchor(e, "#benefits")} className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">Benefits</a>
-          <a href="#about" onClick={(e) => handleAnchor(e, "#about")} className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">About</a>
+          <a href="#services" onClick={(e) => handleAnchor(e, "#services")} className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">{t("nav.services")}</a>
+          <a href="#benefits" onClick={(e) => handleAnchor(e, "#benefits")} className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">{t("nav.benefits")}</a>
+          <a href="#about" onClick={(e) => handleAnchor(e, "#about")} className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">{t("nav.about")}</a>
         </div>
 
         <div className="hidden md:flex items-center gap-3">
+          <LanguageToggle />
           <Button variant="ghost" asChild>
-            <Link to="/auth?mode=signin">Sign In</Link>
+            <Link to="/auth?mode=signin">{t("nav.signin")}</Link>
           </Button>
           <Button asChild>
-            <Link to="/auth?mode=signup">Get Started</Link>
+            <Link to="/auth?mode=signup">{t("nav.getStarted")}</Link>
           </Button>
         </div>
 
-        <button className="md:hidden text-foreground" onClick={() => setMobileOpen(!mobileOpen)}>
-          {mobileOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
-        </button>
+        <div className="flex md:hidden items-center gap-2">
+          <LanguageToggle />
+          <button className="text-foreground" onClick={() => setMobileOpen(!mobileOpen)}>
+            {mobileOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+          </button>
+        </div>
       </div>
 
       <AnimatePresence>
@@ -67,15 +74,15 @@ const Navbar = () => {
             className="md:hidden border-t bg-card px-4 overflow-hidden"
           >
             <div className="flex flex-col gap-3 pb-4 pt-2">
-              <a href="#services" onClick={(e) => handleAnchor(e, "#services")} className="py-2 text-sm font-medium text-muted-foreground">Services</a>
-              <a href="#benefits" onClick={(e) => handleAnchor(e, "#benefits")} className="py-2 text-sm font-medium text-muted-foreground">Benefits</a>
-              <a href="#about" onClick={(e) => handleAnchor(e, "#about")} className="py-2 text-sm font-medium text-muted-foreground">About</a>
+              <a href="#services" onClick={(e) => handleAnchor(e, "#services")} className="py-2 text-sm font-medium text-muted-foreground">{t("nav.services")}</a>
+              <a href="#benefits" onClick={(e) => handleAnchor(e, "#benefits")} className="py-2 text-sm font-medium text-muted-foreground">{t("nav.benefits")}</a>
+              <a href="#about" onClick={(e) => handleAnchor(e, "#about")} className="py-2 text-sm font-medium text-muted-foreground">{t("nav.about")}</a>
               <div className="flex gap-3 pt-2">
                 <Button variant="ghost" className="flex-1" asChild>
-                  <Link to="/auth?mode=signin">Sign In</Link>
+                  <Link to="/auth?mode=signin">{t("nav.signin")}</Link>
                 </Button>
                 <Button className="flex-1" asChild>
-                  <Link to="/auth?mode=signup">Get Started</Link>
+                  <Link to="/auth?mode=signup">{t("nav.getStarted")}</Link>
                 </Button>
               </div>
             </div>
