@@ -1,0 +1,30 @@
+import { Link } from "react-router-dom";
+import { Button } from "@/components/ui/button";
+import { ArrowRight } from "lucide-react";
+
+const CTASection = () => {
+  return (
+    <section id="about" className="py-20 bg-background">
+      <div className="container mx-auto px-4">
+        <div className="bg-hero-gradient rounded-2xl p-10 md:p-16 text-center relative overflow-hidden">
+          <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_50%,hsl(180_55%_50%_/_0.3),transparent_60%)]" />
+          <div className="relative z-10">
+            <h2 className="text-3xl md:text-4xl font-extrabold text-primary-foreground mb-4">
+              Ready to Take Control of Your Health?
+            </h2>
+            <p className="text-primary-foreground/80 max-w-lg mx-auto mb-8">
+              Join thousands of patients who trust MediCare for their healthcare needs. Sign up today and book your first appointment.
+            </p>
+            <Button size="lg" variant="secondary" asChild>
+              <Link to="/auth?mode=signup">
+                Create Free Account <ArrowRight className="ml-2 w-4 h-4" />
+              </Link>
+            </Button>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+};
+
+export default CTASection;
