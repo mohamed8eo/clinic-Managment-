@@ -1,28 +1,117 @@
 import { useState } from "react";
 import { useSearchParams, Link } from "react-router-dom";
+import { AnimatePresence, motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Heart, Mail, ArrowRight, ArrowLeft } from "lucide-react";
+import { Heart, Mail, ArrowRight, ArrowLeft, CheckCircle2 } from "lucide-react";
 import { Separator } from "@/components/ui/separator";
 import { useLanguage } from "@/contexts/LanguageContext";
 import LanguageToggle from "@/components/LanguageToggle";
+import RoleSelection from "@/components/auth/RoleSelection";
+import PatientSignUpForm from "@/components/auth/PatientSignUpForm";
+import DoctorSignUpForm from "@/components/auth/DoctorSignUpForm";
+
+type Step = "main" | "role" | "patient-form" | "doctor-form" | "success";
 
 const Auth = () => {
   const [searchParams] = useSearchParams();
   const initialMode = searchParams.get("mode") === "signin" ? "signin" : "signup";
   const [mode, setMode] = useState<"signin" | "signup">(initialMode);
   const [showEmailForm, setShowEmailForm] = useState(false);
+  const [step, setStep] = useState<Step>("main");
+  const [selectedRole, setSelectedRole] = useState<"patient" | "doctor" | null>(null);
   const { t, lang } = useLanguage();
   const BackArrow = lang === "ar" ? ArrowRight : ArrowLeft;
 
   const toggleMode = () => {
     setMode(mode === "signin" ? "signup" : "signin");
     setShowEmailForm(false);
+    setStep("main");
+    setSelectedRole(null);
   };
 
   const isSignUp = mode === "signup";
 
+  const handleSuccess = () => {
+    setStep("success");
+  };
+
+  // Success screen
+  if (step === "success") {
+    return (
+      <div className="min-h-screen bg-hero-gradient-subtle flex items-center justify-center px-4 py-12">
+        <motion.div
+          initial={{ scale: 0.8, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }}
+          transition={{ duration: 0.5, type: "spring" }}
+          className="w-full max-w-md bg-card rounded-2xl border card-shadow p-8 text-center"
+        >
+          <motion.div
+            initial={{ scale: 0 }}
+            animate={{ scale: 1 }}
+            transition={{ delay: 0.2, type: "spring", stiffness: 200 }}
+          >
+            <CheckCircle2 className="w-20 h-20 text-success mx-auto mb-4" />
+          </motion.div>
+          <h2 className="text-2xl font-extrabold text-foreground mb-2">{t("success.title")}</h2>
+          <p className="text-sm text-muted-foreground">{t("success.redirect")}</p>
+        </motion.div>
+      </div>
+    );
+  }
+
+  // Role selection or sign-up form steps
+  if (isSignUp && (step === "role" || step === "patient-form" || step === "doctor-form")) {
+    return (
+      <div className="min-h-screen bg-hero-gradient-subtle flex items-center justify-center px-4 py-12">
+        <div className="w-full max-w-md">
+          <div className="flex items-center justify-between mb-8">
+            <Link to="/" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors">
+              <BackArrow className="w-4 h-4" /> {t("auth.back")}
+            </Link>
+            <LanguageToggle />
+          </div>
+
+          <div className="bg-card rounded-2xl border card-shadow p-8">
+            <div className="flex items-center gap-2 justify-center mb-6">
+              <div className="w-10 h-10 rounded-lg bg-hero-gradient flex items-center justify-center">
+                <Heart className="w-5 h-5 text-primary-foreground" />
+              </div>
+              <span className="text-xl font-bold text-foreground">MediCare</span>
+            </div>
+
+            <AnimatePresence mode="wait">
+              {step === "role" && (
+                <RoleSelection
+                  key="role"
+                  selected={selectedRole}
+                  onSelect={setSelectedRole}
+                  onContinue={() => setStep(selectedRole === "patient" ? "patient-form" : "doctor-form")}
+                  onBack={() => setStep("main")}
+                />
+              )}
+              {step === "patient-form" && (
+                <PatientSignUpForm key="patient" onBack={() => setStep("role")} onSuccess={handleSuccess} />
+              )}
+              {step === "doctor-form" && (
+                <DoctorSignUpForm key="doctor" onBack={() => setStep("role")} onSuccess={handleSuccess} />
+              )}
+            </AnimatePresence>
+
+            <p className="text-center text-sm text-muted-foreground mt-6">
+              {t("auth.hasAccount")}{" "}
+              <button onClick={toggleMode} className="text-primary font-semibold hover:underline">
+                {t("auth.switchSignin")}
+              </button>
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Main auth screen (sign in / sign up options)
   return (
     <div className="min-h-screen bg-hero-gradient-subtle flex items-center justify-center px-4 py-12">
       <div className="w-full max-w-md">
@@ -73,7 +162,16 @@ const Auth = () => {
               </span>
             </div>
 
-            {!showEmailForm ? (
+            {isSignUp ? (
+              <Button
+                variant="outline"
+                className="w-full h-12 text-sm font-medium"
+                onClick={() => setStep("role")}
+              >
+                <Mail className="w-5 h-5 me-3" />
+                {t("auth.email")}
+              </Button>
+            ) : !showEmailForm ? (
               <Button
                 variant="outline"
                 className="w-full h-12 text-sm font-medium"
@@ -84,12 +182,6 @@ const Auth = () => {
               </Button>
             ) : (
               <form className="space-y-4 animate-fade-in" onSubmit={(e) => e.preventDefault()}>
-                {isSignUp && (
-                  <div className="space-y-2">
-                    <Label htmlFor="name">{t("auth.name")}</Label>
-                    <Input id="name" placeholder={t("auth.namePlaceholder")} className="h-11" />
-                  </div>
-                )}
                 <div className="space-y-2">
                   <Label htmlFor="email">{t("auth.emailLabel")}</Label>
                   <Input id="email" type="email" placeholder="you@example.com" className="h-11" />
@@ -99,7 +191,7 @@ const Auth = () => {
                   <Input id="password" type="password" placeholder="••••••••" className="h-11" />
                 </div>
                 <Button type="submit" className="w-full h-12 text-sm font-semibold">
-                  {isSignUp ? t("auth.createBtn") : t("auth.signinBtn")}
+                  {t("auth.signinBtn")}
                 </Button>
               </form>
             )}
