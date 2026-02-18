@@ -7,6 +7,13 @@ import { LanguageProvider } from "@/contexts/LanguageContext";
 import Index from "./pages/Index";
 import Auth from "./pages/Auth";
 import NotFound from "./pages/NotFound";
+import DoctorLayout from "./components/doctor/DoctorLayout";
+import Dashboard from "./pages/doctor/Dashboard";
+import CalendarPage from "./pages/doctor/CalendarPage";
+import Patients from "./pages/doctor/Patients";
+import Reports from "./pages/doctor/Reports";
+import BlockTimePage from "./pages/doctor/BlockTime";
+import SettingsPage from "./pages/doctor/SettingsPage";
 
 const queryClient = new QueryClient();
 
@@ -20,6 +27,14 @@ const App = () => (
           <Routes>
             <Route path="/" element={<Index />} />
             <Route path="/auth" element={<Auth />} />
+            <Route path="/doctor" element={<DoctorLayout />}>
+              <Route index element={<Dashboard />} />
+              <Route path="calendar" element={<CalendarPage />} />
+              <Route path="patients" element={<Patients />} />
+              <Route path="reports" element={<Reports />} />
+              <Route path="block-time" element={<BlockTimePage />} />
+              <Route path="settings" element={<SettingsPage />} />
+            </Route>
             <Route path="*" element={<NotFound />} />
           </Routes>
         </BrowserRouter>
