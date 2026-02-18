@@ -75,6 +75,18 @@ export default {
           DEFAULT: "hsl(var(--success))",
           foreground: "hsl(var(--success-foreground))",
         },
+        dash: {
+          sidebar: "hsl(var(--dash-sidebar))",
+          "sidebar-foreground": "hsl(var(--dash-sidebar-foreground))",
+          "sidebar-active": "hsl(var(--dash-sidebar-active))",
+          green: "hsl(var(--dash-green))",
+          blue: "hsl(var(--dash-blue))",
+          purple: "hsl(var(--dash-purple))",
+          orange: "hsl(var(--dash-orange))",
+          teal: "hsl(var(--dash-teal))",
+          warning: "hsl(var(--dash-warning))",
+          "page-bg": "hsl(var(--dash-page-bg))",
+        },
       },
       borderRadius: {
         lg: "var(--radius)",
