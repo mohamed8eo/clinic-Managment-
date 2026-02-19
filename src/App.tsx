@@ -14,6 +14,13 @@ import Patients from "./pages/doctor/Patients";
 import Reports from "./pages/doctor/Reports";
 import BlockTimePage from "./pages/doctor/BlockTime";
 import SettingsPage from "./pages/doctor/SettingsPage";
+import PatientLayout from "./components/patient/PatientLayout";
+import PatientHome from "./pages/patient/Home";
+import PatientAppointments from "./pages/patient/Appointments";
+import BookAppointment from "./pages/patient/BookAppointment";
+import FindDoctors from "./pages/patient/FindDoctors";
+import MedicalHistory from "./pages/patient/MedicalHistory";
+import PatientSettings from "./pages/patient/PatientSettings";
 
 const queryClient = new QueryClient();
 
@@ -34,6 +41,14 @@ const App = () => (
               <Route path="reports" element={<Reports />} />
               <Route path="block-time" element={<BlockTimePage />} />
               <Route path="settings" element={<SettingsPage />} />
+            </Route>
+            <Route path="/patient" element={<PatientLayout />}>
+              <Route index element={<PatientHome />} />
+              <Route path="appointments" element={<PatientAppointments />} />
+              <Route path="book" element={<BookAppointment />} />
+              <Route path="doctors" element={<FindDoctors />} />
+              <Route path="history" element={<MedicalHistory />} />
+              <Route path="settings" element={<PatientSettings />} />
             </Route>
             <Route path="*" element={<NotFound />} />
           </Routes>
