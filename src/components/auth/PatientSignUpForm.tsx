@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import { User, Mail, MapPin, Check, X, ArrowLeft, ArrowRight, Loader2 } from "lucide-react";
@@ -12,6 +12,7 @@ import PasswordInput from "./PasswordInput";
 import PhoneInput from "./PhoneInput";
 import GenderSelector from "./GenderSelector";
 import DateOfBirthPicker from "./DateOfBirthPicker";
+import PhotoUpload from "./PhotoUpload";
 import axios from "axios";
 
 interface PatientSignUpFormProps {
@@ -31,6 +32,8 @@ const PatientSignUpForm = ({ onBack, onSuccess }: PatientSignUpFormProps) => {
     address: "", gender: "" as "" | "male" | "female" | "other", dob: null as Date | null,
   });
   const [touched, setTouched] = useState<Record<string, boolean>>({});
+  const [photo, setPhoto] = useState<File | null>(null);
+  const photoPreview = useMemo(() => (photo ? URL.createObjectURL(photo) : null), [photo]);
   const [loading, setLoading] = useState(false);
   const [shakeForm, setShakeForm] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -128,6 +131,9 @@ const PatientSignUpForm = ({ onBack, onSuccess }: PatientSignUpFormProps) => {
       )}
 
       <form onSubmit={handleSubmit} className={cn("space-y-4", shakeForm && "animate-shake")}>
+        {/* Photo */}
+        <PhotoUpload preview={photoPreview} onFileSelect={setPhoto} />
+
         {/* Name */}
         <div className="space-y-2">
           <Label className="text-sm font-medium text-muted-foreground">{t("patient.fullName")}</Label>
