@@ -1,11 +1,12 @@
-import { useState, useEffect } from "react";
-import { NavLink, Outlet, useNavigate, useLocation } from "react-router-dom";
+import { useState } from "react";
+import { NavLink, Outlet, Link, useNavigate, useLocation } from "react-router-dom";
 import {
-  LayoutDashboard, Calendar, Users, BarChart3, Ban, Settings, LogOut, Bell, Menu, X,
+  LayoutDashboard, Calendar, Users, BarChart3, Ban, Settings, LogOut, Bell, Menu, X, User, ChevronLeft, ChevronRight,
 } from "lucide-react";
 import { doctorInfo } from "@/data/mockDoctorData";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
 const navItems = [
   { to: "/doctor", icon: LayoutDashboard, label: "Dashboard", end: true },
@@ -27,111 +28,141 @@ const pageTitle: Record<string, string> = {
 
 export default function DoctorLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [now, setNow] = useState(new Date());
+  const [collapsed, setCollapsed] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
+  const currentPath = location.pathname;
 
-  useEffect(() => {
-    const t = setInterval(() => setNow(new Date()), 1000);
-    return () => clearInterval(t);
-  }, []);
+  const title = pageTitle[currentPath] || "Dashboard";
 
-  const title = pageTitle[location.pathname] || "Dashboard";
+  const sidebarWidth = collapsed ? "w-[72px]" : "w-60";
+  const mainMargin = collapsed ? "lg:ml-[72px]" : "lg:ml-60";
 
   return (
-    <div className="flex h-screen overflow-hidden bg-dash-page-bg" dir="ltr">
-      {/* Overlay */}
+    <div className="flex min-h-screen bg-dash-page-bg" dir="ltr">
+      {/* Mobile overlay */}
       {sidebarOpen && (
-        <div className="fixed inset-0 z-40 bg-black/50 lg:hidden" onClick={() => setSidebarOpen(false)} />
+        <div className="fixed inset-0 bg-black/50 z-40 lg:hidden" onClick={() => setSidebarOpen(false)} />
       )}
 
       {/* Sidebar */}
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-50 flex w-64 flex-col bg-dash-sidebar text-dash-sidebar-foreground transition-transform duration-300 lg:static lg:translate-x-0",
+          "fixed top-0 left-0 z-50 h-full bg-white shadow-lg border-r border-border flex flex-col transition-all duration-300 lg:translate-x-0",
+          sidebarWidth,
           sidebarOpen ? "translate-x-0" : "-translate-x-full"
         )}
       >
+        {/* Close button mobile */}
+        <button className="absolute top-4 right-4 lg:hidden text-muted-foreground" onClick={() => setSidebarOpen(false)}>
+          <X size={20} />
+        </button>
+
+        {/* Collapse toggle - desktop only */}
+        <button
+          onClick={() => setCollapsed(!collapsed)}
+          className="hidden lg:flex absolute -right-3 top-20 z-10 h-6 w-6 items-center justify-center rounded-full bg-white border border-border shadow-sm text-muted-foreground hover:text-foreground transition-colors"
+        >
+          {collapsed ? <ChevronRight size={14} /> : <ChevronLeft size={14} />}
+        </button>
+
         {/* Doctor info */}
-        <div className="flex flex-col items-center gap-2 border-b border-white/10 p-6">
-          <div className="flex h-16 w-16 items-center justify-center rounded-full bg-dash-sidebar-active text-xl font-bold text-white">
-            {doctorInfo.initials}
+        <div className="p-6 flex flex-col items-center border-b border-border">
+          <div className="relative">
+            <div className={cn(
+              "rounded-full bg-dash-green/10 text-dash-green flex items-center justify-center font-bold",
+              collapsed ? "w-10 h-10 text-sm" : "w-16 h-16 text-xl"
+            )}>
+              {doctorInfo.initials}
+            </div>
+            <div className="absolute bottom-0 right-0 w-4 h-4 bg-dash-green rounded-full border-2 border-white" />
           </div>
-          <h3 className="text-sm font-semibold text-white">{doctorInfo.name}</h3>
-          <p className="text-xs text-dash-sidebar-foreground">{doctorInfo.specialization}</p>
+          {!collapsed && (
+            <>
+              <h3 className="mt-3 font-semibold text-foreground text-sm">{doctorInfo.name}</h3>
+              <p className="text-xs text-muted-foreground">{doctorInfo.specialization}</p>
+            </>
+          )}
         </div>
 
         {/* Nav */}
-        <nav className="flex-1 space-y-1 p-4">
-          {navItems.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.to === "/doctor"}
-              onClick={() => setSidebarOpen(false)}
-              className={({ isActive }) =>
-                cn(
-                  "flex items-center gap-3 rounded-lg px-4 py-3 text-sm font-medium transition-colors",
+        <nav className="flex-1 py-4 px-3 space-y-1">
+          {navItems.map((item) => {
+            const isActive = item.end ? currentPath === item.to : currentPath.startsWith(item.to) && (item.to !== "/doctor" || currentPath === "/doctor");
+            return (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end={item.end}
+                onClick={() => setSidebarOpen(false)}
+                title={collapsed ? item.label : undefined}
+                className={cn(
+                  "flex items-center gap-3 rounded-lg text-sm font-medium transition-colors",
+                  collapsed ? "justify-center px-2 py-2.5" : "px-3 py-2.5",
                   isActive
-                    ? "bg-dash-sidebar-active text-white"
-                    : "text-dash-sidebar-foreground hover:bg-white/5 hover:text-white"
-                )
-              }
-            >
-              <item.icon className="h-5 w-5" />
-              {item.label}
-            </NavLink>
-          ))}
+                    ? "bg-dash-green/10 text-dash-green border-l-[3px] border-dash-green"
+                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                )}
+              >
+                <item.icon size={18} />
+                {!collapsed && item.label}
+              </NavLink>
+            );
+          })}
         </nav>
 
         {/* Logout */}
-        <div className="border-t border-white/10 p-4">
+        <div className="p-3 border-t border-border">
           <button
             onClick={() => navigate("/")}
-            className="flex w-full items-center gap-3 rounded-lg px-4 py-3 text-sm text-dash-sidebar-foreground transition-colors hover:bg-white/5 hover:text-white"
+            className={cn(
+              "flex items-center gap-3 rounded-lg text-sm font-medium text-destructive hover:bg-destructive/10 transition-colors w-full",
+              collapsed ? "justify-center px-2 py-2.5" : "px-3 py-2.5"
+            )}
           >
-            <LogOut className="h-5 w-5" />
-            Logout
+            <LogOut size={18} />
+            {!collapsed && "Logout"}
           </button>
         </div>
       </aside>
 
-      {/* Main */}
-      <div className="flex flex-1 flex-col overflow-hidden">
+      {/* Main area */}
+      <div className={cn("flex-1 transition-all duration-300", mainMargin)}>
         {/* Header */}
-        <header className="flex h-16 shrink-0 items-center justify-between border-b border-border bg-card px-6">
-          <div className="flex items-center gap-4">
-            <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setSidebarOpen(true)}>
-              <Menu className="h-5 w-5" />
-            </Button>
+        <header className="sticky top-0 z-30 bg-white border-b border-border px-4 lg:px-6 h-16 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <button className="lg:hidden text-muted-foreground" onClick={() => setSidebarOpen(true)}>
+              <Menu size={22} />
+            </button>
             <h1 className="text-xl font-bold text-foreground">{title}</h1>
           </div>
 
-          <div className="flex items-center gap-4">
-            <span className="hidden text-sm text-muted-foreground md:block">
-              {now.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" })}
-              {" · "}
-              {now.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
-            </span>
-
-            <button className="relative rounded-lg p-2 text-muted-foreground hover:bg-muted">
-              <Bell className="h-5 w-5" />
-              <span className="absolute -right-0.5 -top-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-destructive text-[10px] font-bold text-white">
-                3
-              </span>
+          <div className="flex items-center gap-3">
+            <button className="relative p-2 rounded-lg hover:bg-muted transition-colors">
+              <Bell size={20} className="text-muted-foreground" />
+              <span className="absolute top-1 right-1 w-4 h-4 bg-destructive text-white text-[10px] font-bold rounded-full flex items-center justify-center">3</span>
             </button>
 
-            <div className="hidden items-center gap-2 md:flex">
-              <div className="flex h-8 w-8 items-center justify-center rounded-full bg-dash-green text-xs font-bold text-white">
-                {doctorInfo.initials}
-              </div>
-              <span className="text-sm font-medium">{doctorInfo.name}</span>
-            </div>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" className="flex items-center gap-2 px-2">
+                  <div className="w-8 h-8 rounded-full bg-dash-green/10 text-dash-green flex items-center justify-center text-xs font-bold">
+                    {doctorInfo.initials}
+                  </div>
+                  <span className="hidden sm:inline text-sm font-medium">{doctorInfo.name}</span>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem asChild><Link to="/doctor/settings"><User size={14} className="mr-2" />View Profile</Link></DropdownMenuItem>
+                <DropdownMenuItem asChild><Link to="/doctor/settings"><Settings size={14} className="mr-2" />Settings</Link></DropdownMenuItem>
+                <DropdownMenuItem className="text-destructive" asChild><Link to="/"><LogOut size={14} className="mr-2" />Logout</Link></DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </header>
 
         {/* Content */}
-        <main className="flex-1 overflow-y-auto p-6">
+        <main className="p-4 lg:p-6">
           <Outlet />
         </main>
       </div>
