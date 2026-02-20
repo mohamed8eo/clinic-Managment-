@@ -72,7 +72,10 @@ const DateOfBirthPicker = ({ value, onChange, error, touched }: DateOfBirthPicke
         </button>
 
         {open && (
-          <div className="absolute top-full mt-1 z-50 w-full bg-card border rounded-lg shadow-lg p-4">
+          <div className={cn(
+            "absolute z-50 w-72 bg-card border rounded-lg shadow-lg p-4",
+            lang === "ar" ? "right-full mr-2 top-0" : "left-full ml-2 top-0"
+          )}>
             {/* Month/Year selects */}
             <div className="flex items-center justify-between mb-3 gap-2">
               <button type="button" onClick={() => setViewDate(subMonths(viewDate, 1))} className="p-1 hover:bg-muted rounded">
