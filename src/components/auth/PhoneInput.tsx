@@ -6,31 +6,31 @@ import { cn } from "@/lib/utils";
 import { useLanguage } from "@/contexts/LanguageContext";
 
 const countries = [
-  { code: "+20", flag: "🇪🇬", name: "Egypt", nameAr: "مصر" },
-  { code: "+966", flag: "🇸🇦", name: "Saudi Arabia", nameAr: "السعودية" },
-  { code: "+971", flag: "🇦🇪", name: "UAE", nameAr: "الإمارات" },
-  { code: "+1", flag: "🇺🇸", name: "United States", nameAr: "الولايات المتحدة" },
-  { code: "+44", flag: "🇬🇧", name: "United Kingdom", nameAr: "المملكة المتحدة" },
-  { code: "+49", flag: "🇩🇪", name: "Germany", nameAr: "ألمانيا" },
-  { code: "+33", flag: "🇫🇷", name: "France", nameAr: "فرنسا" },
-  { code: "+91", flag: "🇮🇳", name: "India", nameAr: "الهند" },
-  { code: "+86", flag: "🇨🇳", name: "China", nameAr: "الصين" },
-  { code: "+81", flag: "🇯🇵", name: "Japan", nameAr: "اليابان" },
-  { code: "+962", flag: "🇯🇴", name: "Jordan", nameAr: "الأردن" },
-  { code: "+961", flag: "🇱🇧", name: "Lebanon", nameAr: "لبنان" },
-  { code: "+964", flag: "🇮🇶", name: "Iraq", nameAr: "العراق" },
-  { code: "+965", flag: "🇰🇼", name: "Kuwait", nameAr: "الكويت" },
-  { code: "+974", flag: "🇶🇦", name: "Qatar", nameAr: "قطر" },
-  { code: "+968", flag: "🇴🇲", name: "Oman", nameAr: "عمان" },
-  { code: "+973", flag: "🇧🇭", name: "Bahrain", nameAr: "البحرين" },
-  { code: "+212", flag: "🇲🇦", name: "Morocco", nameAr: "المغرب" },
-  { code: "+216", flag: "🇹🇳", name: "Tunisia", nameAr: "تونس" },
-  { code: "+213", flag: "🇩🇿", name: "Algeria", nameAr: "الجزائر" },
-  { code: "+90", flag: "🇹🇷", name: "Turkey", nameAr: "تركيا" },
-  { code: "+55", flag: "🇧🇷", name: "Brazil", nameAr: "البرازيل" },
-  { code: "+82", flag: "🇰🇷", name: "South Korea", nameAr: "كوريا الجنوبية" },
-  { code: "+61", flag: "🇦🇺", name: "Australia", nameAr: "أستراليا" },
-  { code: "+7", flag: "🇷🇺", name: "Russia", nameAr: "روسيا" },
+  { code: "+20", flag: "🇪🇬", name: "Egypt", nameAr: "مصر", digits: 10 },
+  { code: "+966", flag: "🇸🇦", name: "Saudi Arabia", nameAr: "السعودية", digits: 9 },
+  { code: "+971", flag: "🇦🇪", name: "UAE", nameAr: "الإمارات", digits: 9 },
+  { code: "+1", flag: "🇺🇸", name: "United States", nameAr: "الولايات المتحدة", digits: 10 },
+  { code: "+44", flag: "🇬🇧", name: "United Kingdom", nameAr: "المملكة المتحدة", digits: 10 },
+  { code: "+49", flag: "🇩🇪", name: "Germany", nameAr: "ألمانيا", digits: 11 },
+  { code: "+33", flag: "🇫🇷", name: "France", nameAr: "فرنسا", digits: 9 },
+  { code: "+91", flag: "🇮🇳", name: "India", nameAr: "الهند", digits: 10 },
+  { code: "+86", flag: "🇨🇳", name: "China", nameAr: "الصين", digits: 11 },
+  { code: "+81", flag: "🇯🇵", name: "Japan", nameAr: "اليابان", digits: 10 },
+  { code: "+962", flag: "🇯🇴", name: "Jordan", nameAr: "الأردن", digits: 9 },
+  { code: "+961", flag: "🇱🇧", name: "Lebanon", nameAr: "لبنان", digits: 8 },
+  { code: "+964", flag: "🇮🇶", name: "Iraq", nameAr: "العراق", digits: 10 },
+  { code: "+965", flag: "🇰🇼", name: "Kuwait", nameAr: "الكويت", digits: 8 },
+  { code: "+974", flag: "🇶🇦", name: "Qatar", nameAr: "قطر", digits: 8 },
+  { code: "+968", flag: "🇴🇲", name: "Oman", nameAr: "عمان", digits: 8 },
+  { code: "+973", flag: "🇧🇭", name: "Bahrain", nameAr: "البحرين", digits: 8 },
+  { code: "+212", flag: "🇲🇦", name: "Morocco", nameAr: "المغرب", digits: 9 },
+  { code: "+216", flag: "🇹🇳", name: "Tunisia", nameAr: "تونس", digits: 8 },
+  { code: "+213", flag: "🇩🇿", name: "Algeria", nameAr: "الجزائر", digits: 9 },
+  { code: "+90", flag: "🇹🇷", name: "Turkey", nameAr: "تركيا", digits: 10 },
+  { code: "+55", flag: "🇧🇷", name: "Brazil", nameAr: "البرازيل", digits: 11 },
+  { code: "+82", flag: "🇰🇷", name: "South Korea", nameAr: "كوريا الجنوبية", digits: 10 },
+  { code: "+61", flag: "🇦🇺", name: "Australia", nameAr: "أستراليا", digits: 9 },
+  { code: "+7", flag: "🇷🇺", name: "Russia", nameAr: "روسيا", digits: 10 },
 ];
 
 interface PhoneInputProps {
@@ -66,7 +66,8 @@ const PhoneInput = ({ countryCode, phone, onCountryCodeChange, onPhoneChange, la
     return () => document.removeEventListener("mousedown", handler);
   }, []);
 
-  const isValid = phone.length >= 6;
+  const expectedDigits = selected.digits;
+  const isValid = phone.length === expectedDigits;
 
   return (
     <div className="space-y-2">
@@ -126,7 +127,11 @@ const PhoneInput = ({ countryCode, phone, onCountryCodeChange, onPhoneChange, la
           <Input
             type="tel"
             value={phone}
-            onChange={(e) => onPhoneChange(e.target.value.replace(/[^0-9]/g, ""))}
+            onChange={(e) => {
+              const digits = e.target.value.replace(/[^0-9]/g, "");
+              if (digits.length <= expectedDigits) onPhoneChange(digits);
+            }}
+            maxLength={expectedDigits}
             placeholder={placeholder}
             className={cn(
               "h-12 ps-10 pe-8 rounded-lg",
@@ -140,6 +145,13 @@ const PhoneInput = ({ countryCode, phone, onCountryCodeChange, onPhoneChange, la
           )}
         </div>
       </div>
+      {touched && phone && !isValid && !error && (
+        <p className="text-xs text-muted-foreground">
+          {lang === "ar"
+            ? `رقم الهاتف يجب أن يكون ${expectedDigits} أرقام لـ ${selected.nameAr}`
+            : `Phone number must be ${expectedDigits} digits for ${selected.name}`}
+        </p>
+      )}
       {error && touched && <p className="text-xs text-destructive">{error}</p>}
     </div>
   );
