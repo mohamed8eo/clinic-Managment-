@@ -1,9 +1,10 @@
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { ArrowRight, ArrowLeft, Shield, Clock, Users } from "lucide-react";
-import { motion } from "framer-motion";
+import { motion, useMotionValue, useTransform, useSpring } from "framer-motion";
 import heroImage from "@/assets/hero-clinic.jpg";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useRef } from "react";
 
 const fadeUp = {
   hidden: { opacity: 0, y: 30 },
@@ -69,8 +70,28 @@ const HeroSection = () => {
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 0.7, delay: 0.3, ease: "easeOut" }}
             className="relative"
+            style={{ perspective: 800 }}
+            onMouseMove={(e) => {
+              const rect = e.currentTarget.getBoundingClientRect();
+              const x = e.clientX - rect.left;
+              const y = e.clientY - rect.top;
+              const centerX = rect.width / 2;
+              const centerY = rect.height / 2;
+              const rotateX = ((y - centerY) / centerY) * 12;
+              const rotateY = ((x - centerX) / centerX) * -12;
+              const imgEl = e.currentTarget.querySelector('.hero-tilt') as HTMLElement;
+              if (imgEl) {
+                imgEl.style.transform = `rotateX(${rotateX}deg) rotateY(${rotateY}deg) scale(0.97)`;
+              }
+            }}
+            onMouseLeave={(e) => {
+              const imgEl = e.currentTarget.querySelector('.hero-tilt') as HTMLElement;
+              if (imgEl) {
+                imgEl.style.transform = `rotateX(0deg) rotateY(0deg) scale(1)`;
+              }
+            }}
           >
-            <div className="rounded-2xl overflow-hidden card-shadow">
+            <div className="hero-tilt rounded-2xl overflow-hidden card-shadow transition-transform duration-300 ease-out" style={{ transformStyle: 'preserve-3d' }}>
               <img src={heroImage} alt={t("hero.imgAlt")} className="w-full h-auto object-cover" />
             </div>
             <motion.div
