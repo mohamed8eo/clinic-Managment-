@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import {
@@ -19,6 +19,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { authService } from "@/lib/auth.service";
 import PasswordInput from "./PasswordInput";
 import PhoneInput from "./PhoneInput";
+import PhotoUpload from "./PhotoUpload";
 import SpecializationDropdown from "./SpecializationDropdown";
 import axios from "axios";
 
@@ -44,6 +45,8 @@ const DoctorSignUpForm = ({ onBack, onSuccess }: DoctorSignUpFormProps) => {
     license: "",
   });
   const [touched, setTouched] = useState<Record<string, boolean>>({});
+  const [photo, setPhoto] = useState<File | null>(null);
+  const photoPreview = useMemo(() => (photo ? URL.createObjectURL(photo) : null), [photo]);
   const [loading, setLoading] = useState(false);
   const [shakeForm, setShakeForm] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -153,6 +156,9 @@ const DoctorSignUpForm = ({ onBack, onSuccess }: DoctorSignUpFormProps) => {
         onSubmit={handleSubmit}
         className={cn("space-y-4", shakeForm && "animate-shake")}
       >
+        {/* Photo */}
+        <PhotoUpload preview={photoPreview} onFileSelect={setPhoto} />
+
         {/* Name */}
         <div className="space-y-2">
           <Label className="text-sm font-medium text-muted-foreground">
