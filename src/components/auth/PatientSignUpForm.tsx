@@ -1,15 +1,18 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
+import { useNavigate } from "react-router-dom";
 import { User, Mail, MapPin, Check, X, ArrowLeft, ArrowRight, Loader2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { authService } from "@/lib/auth.service";
 import PasswordInput from "./PasswordInput";
 import PhoneInput from "./PhoneInput";
 import GenderSelector from "./GenderSelector";
 import DateOfBirthPicker from "./DateOfBirthPicker";
+import axios from "axios";
 
 interface PatientSignUpFormProps {
   onBack: () => void;
@@ -20,26 +23,33 @@ const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const PatientSignUpForm = ({ onBack, onSuccess }: PatientSignUpFormProps) => {
   const { t, lang } = useLanguage();
+  const navigate = useNavigate();
   const BackArrow = lang === "ar" ? ArrowRight : ArrowLeft;
 
   const [form, setForm] = useState({
     name: "", email: "", password: "", countryCode: "+20", phone: "",
-    address: "", gender: "", dob: null as Date | null,
+    address: "", gender: "" as "" | "male" | "female" | "other", dob: null as Date | null,
   });
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [loading, setLoading] = useState(false);
   const [shakeForm, setShakeForm] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const touch = (f: string) => setTouched((p) => ({ ...p, [f]: true }));
-  const set = (f: string, v: any) => {
+  const set = (f: string, v: string | Date | null) => {
     setForm((p) => ({ ...p, [f]: v }));
     touch(f);
+    setError(null);
   };
 
   const errors: Record<string, string> = {};
   if (!form.name.trim()) errors.name = t("validation.required");
   if (!emailRegex.test(form.email)) errors.email = t("validation.emailInvalid");
   if (form.password.length < 8) errors.password = t("validation.passwordMin");
+  if (!/[A-Z]/.test(form.password)) errors.password = t("validation.passwordUppercase");
+  if (!/[a-z]/.test(form.password)) errors.password = t("validation.passwordLowercase");
+  if (!/[0-9]/.test(form.password)) errors.password = t("validation.passwordNumber");
+  if (!/[@$!%*?&]/.test(form.password)) errors.password = t("validation.passwordSpecial");
   if (!form.phone || form.phone.length < 6) errors.phone = t("validation.phoneRequired");
   if (!form.gender) errors.gender = t("validation.genderRequired");
   if (!form.dob) errors.dob = t("validation.dobRequired");
@@ -59,9 +69,42 @@ const PatientSignUpForm = ({ onBack, onSuccess }: PatientSignUpFormProps) => {
     }
 
     setLoading(true);
-    await new Promise((r) => setTimeout(r, 1500));
-    setLoading(false);
-    onSuccess();
+    setError(null);
+
+    try {
+      await authService.registerPatient({
+        fullName: form.name.trim(),
+        email: form.email.trim().toLowerCase(),
+        password: form.password,
+        phone: form.countryCode + form.phone,
+        gender: form.gender as "male" | "female" | "other",
+        dateOfBirth: form.dob!.toISOString().split('T')[0],
+        address: form.address.trim() || undefined,
+      });
+      
+      onSuccess();
+      
+      setTimeout(() => {
+        navigate('/patient');
+      }, 1500);
+    } catch (err: unknown) {
+      console.error('Registration error:', err);
+      let errorMessage = 'Registration failed. Please try again.';
+      if (axios.isAxiosError(err) && err.response?.data?.message) {
+        if (Array.isArray(err.response.data.message)) {
+          errorMessage = err.response.data.message[0];
+        } else {
+          errorMessage = err.response.data.message;
+        }
+      } else if (err instanceof Error) {
+        errorMessage = err.message;
+      }
+      setError(errorMessage);
+      setShakeForm(true);
+      setTimeout(() => setShakeForm(false), 500);
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -77,6 +120,12 @@ const PatientSignUpForm = ({ onBack, onSuccess }: PatientSignUpFormProps) => {
         </button>
         <h2 className="text-2xl font-extrabold text-foreground">{t("patient.title")}</h2>
       </div>
+
+      {error && (
+        <div className="mb-4 p-3 bg-destructive/10 border border-destructive rounded-lg text-sm text-destructive">
+          {error}
+        </div>
+      )}
 
       <form onSubmit={handleSubmit} className={cn("space-y-4", shakeForm && "animate-shake")}>
         {/* Name */}
@@ -194,3 +243,4 @@ const PatientSignUpForm = ({ onBack, onSuccess }: PatientSignUpFormProps) => {
 };
 
 export default PatientSignUpForm;
+

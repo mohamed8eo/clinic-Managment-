@@ -21,6 +21,8 @@ import BookAppointment from "./pages/patient/BookAppointment";
 import FindDoctors from "./pages/patient/FindDoctors";
 import MedicalHistory from "./pages/patient/MedicalHistory";
 import PatientSettings from "./pages/patient/PatientSettings";
+import { AuthGuard } from "./components/auth/AuthGuard";
+import { GuestGuard } from "./components/auth/GuestGuard";
 
 const queryClient = new QueryClient();
 
@@ -32,9 +34,38 @@ const App = () => (
         <Sonner />
         <BrowserRouter>
           <Routes>
-            <Route path="/" element={<Index />} />
-            <Route path="/auth" element={<Auth />} />
-            <Route path="/doctor" element={<DoctorLayout />}>
+            <Route
+              path="/"
+              element={
+                <GuestGuard>
+                  <Index />
+                </GuestGuard>
+              }
+            />
+            <Route
+              path="/auth"
+              element={
+                <GuestGuard>
+                  <Auth />
+                </GuestGuard>
+              }
+            />
+            <Route
+              path="/auth/callback"
+              element={
+                <GuestGuard>
+                  <Auth />
+                </GuestGuard>
+              }
+            />
+            <Route
+              path="/doctor"
+              element={
+                <AuthGuard requiredRole="doctor">
+                  <DoctorLayout />
+                </AuthGuard>
+              }
+            >
               <Route index element={<Dashboard />} />
               <Route path="calendar" element={<CalendarPage />} />
               <Route path="patients" element={<Patients />} />
@@ -42,7 +73,14 @@ const App = () => (
               <Route path="block-time" element={<BlockTimePage />} />
               <Route path="settings" element={<SettingsPage />} />
             </Route>
-            <Route path="/patient" element={<PatientLayout />}>
+            <Route
+              path="/patient"
+              element={
+                <AuthGuard requiredRole="patient">
+                  <PatientLayout />
+                </AuthGuard>
+              }
+            >
               <Route index element={<PatientHome />} />
               <Route path="appointments" element={<PatientAppointments />} />
               <Route path="book" element={<BookAppointment />} />
@@ -59,3 +97,4 @@ const App = () => (
 );
 
 export default App;
+
