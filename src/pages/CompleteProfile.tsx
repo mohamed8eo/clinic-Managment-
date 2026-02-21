@@ -1,28 +1,53 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { Heart, Loader2, AlertCircle } from "lucide-react";
+import { motion } from "framer-motion";
+import { Heart, Loader2, AlertCircle, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { cn } from "@/lib/utils";
+import { useLanguage } from "@/contexts/LanguageContext";
 import { authService } from "@/lib/auth.service";
 import { patientService } from "@/lib/patient.service";
 import { storage } from "@/lib/storage";
+import PhoneInput from "@/components/auth/PhoneInput";
+import GenderSelector from "@/components/auth/GenderSelector";
+import DateOfBirthPicker from "@/components/auth/DateOfBirthPicker";
 import axios from "axios";
 import { toast } from "@/hooks/use-toast";
 
 const CompleteProfile = () => {
   const navigate = useNavigate();
+  const { t } = useLanguage();
+
   const [form, setForm] = useState({
+    countryCode: "+20",
     phone: "",
-    gender: "",
-    dateOfBirth: "",
+    gender: "" as "" | "male" | "female" | "other",
+    dob: null as Date | null,
     address: "",
   });
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [loading, setLoading] = useState(false);
   const [checkingProfile, setCheckingProfile] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [shakeForm, setShakeForm] = useState(false);
 
-  // Check if user is authenticated and needs to complete profile
+  const touch = (f: string) => setTouched((p) => ({ ...p, [f]: true }));
+  const set = (f: string, v: string | Date | null) => {
+    setForm((p) => ({ ...p, [f]: v }));
+    touch(f);
+    setError(null);
+  };
+
+  // Validation
+  const errors: Record<string, string> = {};
+  if (!form.phone || form.phone.length < 6) errors.phone = t("validation.phoneRequired");
+  if (!form.gender) errors.gender = t("validation.genderRequired");
+  if (!form.dob) errors.dob = t("validation.dobRequired");
+
+  const isValid = Object.keys(errors).length === 0;
+
   useEffect(() => {
     const checkAuth = async () => {
       if (!storage.isAuthenticated()) {
@@ -32,25 +57,21 @@ const CompleteProfile = () => {
 
       try {
         const profile = await patientService.getProfile();
-        
-        // If profile is already complete, redirect
+
         if (profile.phone && profile.gender && profile.dateOfBirth) {
           navigate("/patient");
           return;
         }
 
-        // Pre-fill any existing data
         setForm({
+          countryCode: "+20",
           phone: profile.phone || "",
-          gender: profile.gender || "",
-          dateOfBirth: profile.dateOfBirth 
-            ? new Date(profile.dateOfBirth).toISOString().split("T")[0] 
-            : "",
+          gender: (profile.gender as "" | "male" | "female" | "other") || "",
+          dob: profile.dateOfBirth ? new Date(profile.dateOfBirth) : null,
           address: profile.address || "",
         });
       } catch (err) {
         console.error("Failed to check profile:", err);
-        // If not authenticated, redirect to login
         if (axios.isAxiosError(err) && err.response?.status === 401) {
           storage.clearAll();
           navigate("/auth?mode=signin");
@@ -63,16 +84,15 @@ const CompleteProfile = () => {
     checkAuth();
   }, [navigate]);
 
-  const handleChange = (field: string, value: string) => {
-    setForm((prev) => ({ ...prev, [field]: value }));
-    setError(null);
-  };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
-    if (!form.phone || !form.gender || !form.dateOfBirth) {
-      setError("Please fill in all required fields");
+    const allTouched: Record<string, boolean> = {};
+    Object.keys(form).forEach((k) => (allTouched[k] = true));
+    setTouched(allTouched);
+
+    if (!isValid) {
+      setShakeForm(true);
+      setTimeout(() => setShakeForm(false), 500);
       return;
     }
 
@@ -81,8 +101,8 @@ const CompleteProfile = () => {
 
     try {
       const response = await authService.completeSocialProfile({
-        phone: form.phone,
-        dateOfBirth: form.dateOfBirth,
+        phone: form.countryCode + form.phone,
+        dateOfBirth: form.dob!.toISOString().split("T")[0],
         gender: form.gender as "male" | "female" | "other",
         address: form.address || undefined,
       });
@@ -97,6 +117,8 @@ const CompleteProfile = () => {
         message = err.response.data.message;
       }
       setError(message);
+      setShakeForm(true);
+      setTimeout(() => setShakeForm(false), 500);
     } finally {
       setLoading(false);
     }
@@ -112,7 +134,12 @@ const CompleteProfile = () => {
 
   return (
     <div className="min-h-screen bg-hero-gradient-subtle flex items-center justify-center px-4 py-12">
-      <div className="w-full max-w-md">
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4 }}
+        className="w-full max-w-md"
+      >
         <div className="bg-card rounded-2xl border card-shadow p-8">
           <div className="flex items-center gap-2 justify-center mb-6">
             <div className="w-10 h-10 rounded-lg bg-hero-gradient flex items-center justify-center">
@@ -135,67 +162,59 @@ const CompleteProfile = () => {
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="space-y-2">
-              <Label className="text-sm font-medium">Phone Number *</Label>
-              <Input
-                type="tel"
-                placeholder="+20 123 456 7890"
-                value={form.phone}
-                onChange={(e) => handleChange("phone", e.target.value)}
-                className="h-11"
-              />
-            </div>
+          <form onSubmit={handleSubmit} className={cn("space-y-4", shakeForm && "animate-shake")}>
+            {/* Phone */}
+            <PhoneInput
+              countryCode={form.countryCode}
+              phone={form.phone}
+              onCountryCodeChange={(c) => set("countryCode", c)}
+              onPhoneChange={(p) => set("phone", p)}
+              label={t("patient.phone")}
+              placeholder={t("patient.phonePlaceholder")}
+              error={errors.phone}
+              touched={touched.phone}
+            />
 
-            <div className="space-y-2">
-              <Label className="text-sm font-medium">Date of Birth *</Label>
-              <Input
-                type="date"
-                value={form.dateOfBirth}
-                onChange={(e) => handleChange("dateOfBirth", e.target.value)}
-                className="h-11"
-              />
-            </div>
+            {/* Gender */}
+            <GenderSelector
+              value={form.gender}
+              onChange={(v) => set("gender", v)}
+              error={errors.gender}
+              touched={touched.gender}
+            />
 
+            {/* DOB */}
+            <DateOfBirthPicker
+              value={form.dob}
+              onChange={(d) => set("dob", d)}
+              error={errors.dob}
+              touched={touched.dob}
+            />
+
+            {/* Address */}
             <div className="space-y-2">
-              <Label className="text-sm font-medium">Gender *</Label>
-              <div className="flex gap-2">
-                {["male", "female", "other"].map((g) => (
-                  <button
-                    key={g}
-                    type="button"
-                    onClick={() => handleChange("gender", g)}
-                    className={`flex-1 py-2.5 rounded-lg text-sm font-medium transition-colors ${
-                      form.gender === g
-                        ? "bg-patient text-white"
-                        : "border border-border text-foreground hover:bg-muted"
-                    }`}
-                  >
-                    {g.charAt(0).toUpperCase() + g.slice(1)}
-                  </button>
-                ))}
+              <Label className="text-sm font-medium text-muted-foreground">
+                {t("patient.address")} <span className="text-xs text-muted-foreground">({t("patient.addressOptional")})</span>
+              </Label>
+              <div className="relative">
+                <MapPin className="absolute start-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                <Input
+                  value={form.address}
+                  onChange={(e) => set("address", e.target.value)}
+                  placeholder={t("patient.addressPlaceholder")}
+                  className="h-12 ps-10 rounded-lg"
+                />
               </div>
-            </div>
-
-            <div className="space-y-2">
-              <Label className="text-sm font-medium">Address (optional)</Label>
-              <textarea
-                value={form.address}
-                onChange={(e) => handleChange("address", e.target.value)}
-                placeholder="Enter your address"
-                className="w-full border border-border rounded-lg p-3 text-sm focus:outline-none focus:ring-2 focus:ring-patient/30 focus:border-patient bg-background resize-none"
-                rows={3}
-              />
             </div>
 
             <Button
               type="submit"
               disabled={loading}
-              className="w-full h-12 text-sm font-semibold bg-patient hover:bg-patient/90"
+              className="w-full h-12 text-sm font-semibold bg-patient hover:bg-patient/90 text-patient-foreground"
             >
               {loading ? (
                 <>
-                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  <Loader2 className="w-4 h-4 me-2 animate-spin" />
                   Saving...
                 </>
               ) : (
@@ -204,7 +223,7 @@ const CompleteProfile = () => {
             </Button>
           </form>
         </div>
-      </div>
+      </motion.div>
     </div>
   );
 };
