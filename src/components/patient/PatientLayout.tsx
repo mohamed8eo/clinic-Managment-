@@ -1,9 +1,11 @@
-import { useState } from "react";
-import { Outlet, Link, useLocation } from "react-router-dom";
-import { Home, Calendar, Search, Stethoscope, ClipboardList, Settings, LogOut, Bell, Menu, X, User } from "lucide-react";
-import { patientInfo } from "@/data/mockPatientData";
+import { useState, useEffect } from "react";
+import { Outlet, Link, useLocation, useNavigate } from "react-router-dom";
+import { Home, Calendar, Search, Stethoscope, ClipboardList, Settings, LogOut, Bell, Menu, X, User, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { patientService, type PatientProfile } from "@/lib/patient.service";
+import { storage } from "@/lib/storage";
+import { authService } from "@/lib/auth.service";
 
 const navItems = [
   { label: "Home", icon: Home, path: "/patient" },
@@ -25,9 +27,60 @@ const pageTitles: Record<string, string> = {
 
 const PatientLayout = () => {
   const location = useLocation();
+  const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [profile, setProfile] = useState<PatientProfile | null>(null);
+  const [loading, setLoading] = useState(true);
   const currentPath = location.pathname;
   const pageTitle = pageTitles[currentPath] || "Dashboard";
+
+  useEffect(() => {
+    const fetchProfile = async () => {
+      try {
+        const profileData = await patientService.getProfile();
+        setProfile(profileData);
+      } catch (error) {
+        console.error("Failed to fetch profile:", error);
+        // If unauthorized, redirect to login
+        const storedUser = storage.getUser();
+        if (storedUser) {
+          // Use stored user data as fallback
+          setProfile({
+            id: storedUser.id,
+            email: storedUser.email,
+            fullName: storedUser.fullName,
+            phone: storedUser.phone || "",
+            dateOfBirth: storedUser.dateOfBirth || "",
+            age: 0,
+            gender: storedUser.gender || "",
+            address: storedUser.address || "",
+            profilePicture: null,
+            role: "patient",
+            createdAt: "",
+            updatedAt: "",
+          });
+        }
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchProfile();
+  }, []);
+
+  const handleLogout = () => {
+    authService.logout();
+  };
+
+  const getInitials = () => {
+    if (!profile?.fullName) return "P";
+    return profile.fullName
+      .split(" ")
+      .map((n) => n[0])
+      .join("")
+      .slice(0, 2)
+      .toUpperCase();
+  };
 
   return (
     <div className="flex min-h-screen bg-dash-page-bg">
@@ -46,12 +99,22 @@ const PatientLayout = () => {
         {/* Profile */}
         <div className="p-6 flex flex-col items-center border-b border-border">
           <div className="relative">
-            <div className="w-16 h-16 rounded-full bg-patient/10 text-patient flex items-center justify-center text-xl font-bold">
-              {patientInfo.initials}
-            </div>
+            {profile?.profilePicture ? (
+              <img
+                src={profile.profilePicture}
+                alt={profile.fullName}
+                className="w-16 h-16 rounded-full object-cover"
+              />
+            ) : (
+              <div className="w-16 h-16 rounded-full bg-patient/10 text-patient flex items-center justify-center text-xl font-bold">
+                {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : getInitials()}
+              </div>
+            )}
             <div className="absolute bottom-0 right-0 w-4 h-4 bg-dash-green rounded-full border-2 border-white" />
           </div>
-          <h3 className="mt-3 font-semibold text-foreground text-sm">{patientInfo.name}</h3>
+          <h3 className="mt-3 font-semibold text-foreground text-sm">
+            {loading ? "Loading..." : profile?.fullName || "Patient"}
+          </h3>
           <p className="text-xs text-muted-foreground">Patient</p>
         </div>
 
@@ -79,13 +142,13 @@ const PatientLayout = () => {
 
         {/* Logout */}
         <div className="p-3 border-t border-border">
-          <Link
-            to="/"
-            className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-destructive hover:bg-destructive/10 transition-colors"
+          <button
+            onClick={handleLogout}
+            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-destructive hover:bg-destructive/10 transition-colors"
           >
             <LogOut size={18} />
             Logout
-          </Link>
+          </button>
         </div>
       </aside>
 
@@ -109,16 +172,39 @@ const PatientLayout = () => {
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" className="flex items-center gap-2 px-2">
-                  <div className="w-8 h-8 rounded-full bg-patient/10 text-patient flex items-center justify-center text-xs font-bold">
-                    {patientInfo.initials}
-                  </div>
-                  <span className="hidden sm:inline text-sm font-medium">{patientInfo.name}</span>
+                  {profile?.profilePicture ? (
+                    <img
+                      src={profile.profilePicture}
+                      alt={profile.fullName}
+                      className="w-8 h-8 rounded-full object-cover"
+                    />
+                  ) : (
+                    <div className="w-8 h-8 rounded-full bg-patient/10 text-patient flex items-center justify-center text-xs font-bold">
+                      {loading ? <Loader2 className="w-3 h-3 animate-spin" /> : getInitials()}
+                    </div>
+                  )}
+                  <span className="hidden sm:inline text-sm font-medium">
+                    {loading ? "..." : profile?.fullName || "Patient"}
+                  </span>
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                <DropdownMenuItem asChild><Link to="/patient/settings"><User size={14} className="mr-2" />View Profile</Link></DropdownMenuItem>
-                <DropdownMenuItem asChild><Link to="/patient/settings"><Settings size={14} className="mr-2" />Settings</Link></DropdownMenuItem>
-                <DropdownMenuItem className="text-destructive" asChild><Link to="/"><LogOut size={14} className="mr-2" />Logout</Link></DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link to="/patient/settings">
+                    <User size={14} className="mr-2" />
+                    View Profile
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link to="/patient/settings">
+                    <Settings size={14} className="mr-2" />
+                    Settings
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem className="text-destructive" onClick={handleLogout}>
+                  <LogOut size={14} className="mr-2" />
+                  Logout
+                </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </div>

@@ -7,6 +7,7 @@ import { LanguageProvider } from "@/contexts/LanguageContext";
 import Index from "./pages/Index";
 import Auth from "./pages/Auth";
 import NotFound from "./pages/NotFound";
+import CompleteProfile from "./pages/CompleteProfile";
 import DoctorLayout from "./components/doctor/DoctorLayout";
 import Dashboard from "./pages/doctor/Dashboard";
 import CalendarPage from "./pages/doctor/CalendarPage";
@@ -58,6 +59,7 @@ const App = () => (
                 </GuestGuard>
               }
             />
+            <Route path="/complete-profile" element={<CompleteProfile />} />
             <Route
               path="/doctor"
               element={

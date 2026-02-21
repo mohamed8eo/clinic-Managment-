@@ -1,12 +1,13 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { NavLink, Outlet, Link, useNavigate, useLocation } from "react-router-dom";
 import {
-  LayoutDashboard, Calendar, Users, BarChart3, Ban, Settings, LogOut, Bell, Menu, X, User, ChevronLeft, ChevronRight,
+  LayoutDashboard, Calendar, Users, BarChart3, Ban, Settings, LogOut, Bell, Menu, X, User, ChevronLeft, ChevronRight, Loader2,
 } from "lucide-react";
-import { doctorInfo } from "@/data/mockDoctorData";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { storage } from "@/lib/storage";
+import { authService } from "@/lib/auth.service";
 
 const navItems = [
   { to: "/doctor", icon: LayoutDashboard, label: "Dashboard", end: true },
@@ -32,11 +33,35 @@ export default function DoctorLayout() {
   const location = useLocation();
   const navigate = useNavigate();
   const currentPath = location.pathname;
+  const [userName, setUserName] = useState<string>("");
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const user = storage.getUser();
+    if (user) {
+      setUserName(user.fullName || "");
+    }
+    setLoading(false);
+  }, []);
 
   const title = pageTitle[currentPath] || "Dashboard";
 
   const sidebarWidth = collapsed ? "w-[72px]" : "w-60";
   const mainMargin = collapsed ? "lg:ml-[72px]" : "lg:ml-60";
+
+  const getInitials = () => {
+    if (!userName) return "D";
+    return userName
+      .split(" ")
+      .map((n) => n[0])
+      .join("")
+      .slice(0, 2)
+      .toUpperCase();
+  };
+
+  const handleLogout = () => {
+    authService.logout();
+  };
 
   return (
     <div className="flex min-h-screen bg-dash-page-bg" dir="ltr">
@@ -73,14 +98,16 @@ export default function DoctorLayout() {
               "rounded-full bg-dash-green/10 text-dash-green flex items-center justify-center font-bold",
               collapsed ? "w-10 h-10 text-sm" : "w-16 h-16 text-xl"
             )}>
-              {doctorInfo.initials}
+              {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : getInitials()}
             </div>
             <div className="absolute bottom-0 right-0 w-4 h-4 bg-dash-green rounded-full border-2 border-white" />
           </div>
           {!collapsed && (
             <>
-              <h3 className="mt-3 font-semibold text-foreground text-sm">{doctorInfo.name}</h3>
-              <p className="text-xs text-muted-foreground">{doctorInfo.specialization}</p>
+              <h3 className="mt-3 font-semibold text-foreground text-sm">
+                {loading ? "Loading..." : userName || "Doctor"}
+              </h3>
+              <p className="text-xs text-muted-foreground">Doctor</p>
             </>
           )}
         </div>
@@ -114,7 +141,7 @@ export default function DoctorLayout() {
         {/* Logout */}
         <div className="p-3 border-t border-border">
           <button
-            onClick={() => navigate("/")}
+            onClick={handleLogout}
             className={cn(
               "flex items-center gap-3 rounded-lg text-sm font-medium text-destructive hover:bg-destructive/10 transition-colors w-full",
               collapsed ? "justify-center px-2 py-2.5" : "px-3 py-2.5"
@@ -147,15 +174,30 @@ export default function DoctorLayout() {
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" className="flex items-center gap-2 px-2">
                   <div className="w-8 h-8 rounded-full bg-dash-green/10 text-dash-green flex items-center justify-center text-xs font-bold">
-                    {doctorInfo.initials}
+                    {loading ? <Loader2 className="w-3 h-3 animate-spin" /> : getInitials()}
                   </div>
-                  <span className="hidden sm:inline text-sm font-medium">{doctorInfo.name}</span>
+                  <span className="hidden sm:inline text-sm font-medium">
+                    {loading ? "..." : userName || "Doctor"}
+                  </span>
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                <DropdownMenuItem asChild><Link to="/doctor/settings"><User size={14} className="mr-2" />View Profile</Link></DropdownMenuItem>
-                <DropdownMenuItem asChild><Link to="/doctor/settings"><Settings size={14} className="mr-2" />Settings</Link></DropdownMenuItem>
-                <DropdownMenuItem className="text-destructive" asChild><Link to="/"><LogOut size={14} className="mr-2" />Logout</Link></DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link to="/doctor/settings">
+                    <User size={14} className="mr-2" />
+                    View Profile
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link to="/doctor/settings">
+                    <Settings size={14} className="mr-2" />
+                    Settings
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem className="text-destructive" onClick={handleLogout}>
+                  <LogOut size={14} className="mr-2" />
+                  Logout
+                </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </div>

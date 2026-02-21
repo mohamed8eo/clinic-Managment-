@@ -1,12 +1,28 @@
-import { useState } from "react";
-import { Check, ChevronLeft, ChevronRight, Calendar as CalendarIcon, Clock, Search } from "lucide-react";
+import { useState, useEffect, useCallback } from "react";
+import { Check, ChevronLeft, ChevronRight, Calendar as CalendarIcon, Clock, Search, Loader2, AlertCircle } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { specializations, doctors, getAvailableSlotsForDate, Doctor } from "@/data/mockPatientData";
+import { patientService, type Specialization, type Doctor, type TimeSlot } from "@/lib/patient.service";
 import { format, addMonths, subMonths, startOfMonth, endOfMonth, eachDayOfInterval, getDay, isBefore, isToday, isSameDay } from "date-fns";
+import axios from "axios";
 
 const steps = ["Specialization", "Doctor", "Date & Time", "Confirm"];
+
+const specializationIcons: Record<string, string> = {
+  "General Medicine": "🏥",
+  "Cardiology": "❤️",
+  "Pediatrics": "👶",
+  "Dermatology": "💊",
+  "Orthopedics": "🦴",
+  "Neurology": "🧠",
+  "Gynecology": "👩‍⚕️",
+  "Dentistry": "🦷",
+  "Ophthalmology": "👁️",
+  "Surgery": "🔬",
+  "Psychiatry": "🧘",
+  "ENT": "👂",
+};
 
 const BookAppointment = () => {
   const [step, setStep] = useState(0);
@@ -20,20 +36,140 @@ const BookAppointment = () => {
   const [submitting, setSubmitting] = useState(false);
   const [success, setSuccess] = useState(false);
   const [calMonth, setCalMonth] = useState(new Date());
+  const [bookingCode, setBookingCode] = useState("");
+
+  // API state
+  const [specializations, setSpecializations] = useState<Specialization[]>([]);
+  const [doctors, setDoctors] = useState<Doctor[]>([]);
+  const [slots, setSlots] = useState<TimeSlot[]>([]);
+  const [loadingSpecs, setLoadingSpecs] = useState(false);
+  const [loadingDoctors, setLoadingDoctors] = useState(false);
+  const [loadingSlots, setLoadingSlots] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [doctorUnavailable, setDoctorUnavailable] = useState(false);
+
+  // Fetch specializations on mount
+  useEffect(() => {
+    const fetchSpecializations = async () => {
+      setLoadingSpecs(true);
+      setError(null);
+      try {
+        const response = await patientService.getSpecializations();
+        setSpecializations(response.specializations);
+      } catch (err) {
+        console.error("Failed to fetch specializations:", err);
+        setError("Failed to load specializations. Please try again.");
+      } finally {
+        setLoadingSpecs(false);
+      }
+    };
+    fetchSpecializations();
+  }, []);
+
+  // Fetch doctors when specialization is selected
+  useEffect(() => {
+    if (!selectedSpec) {
+      setDoctors([]);
+      return;
+    }
+    const fetchDoctors = async () => {
+      setLoadingDoctors(true);
+      setError(null);
+      try {
+        const response = await patientService.getDoctorsBySpecialization(selectedSpec);
+        setDoctors(response.doctors);
+      } catch (err) {
+        console.error("Failed to fetch doctors:", err);
+        if (axios.isAxiosError(err) && err.response?.status === 404) {
+          setDoctors([]);
+        } else {
+          setError("Failed to load doctors. Please try again.");
+        }
+      } finally {
+        setLoadingDoctors(false);
+      }
+    };
+    fetchDoctors();
+  }, [selectedSpec]);
+
+  // Fetch slots when doctor and date are selected
+  const fetchSlots = useCallback(async () => {
+    if (!selectedDoctor || !selectedDate) {
+      setSlots([]);
+      return;
+    }
+    setLoadingSlots(true);
+    setError(null);
+    setDoctorUnavailable(false);
+    try {
+      const dateStr = format(selectedDate, "yyyy-MM-dd");
+      const response = await patientService.getDoctorSlots(selectedDoctor.id, dateStr);
+      if (!response.available) {
+        setDoctorUnavailable(true);
+        setSlots([]);
+      } else {
+        setSlots(response.slots);
+      }
+    } catch (err) {
+      console.error("Failed to fetch slots:", err);
+      setError("Failed to load available slots. Please try again.");
+      setSlots([]);
+    } finally {
+      setLoadingSlots(false);
+    }
+  }, [selectedDoctor, selectedDate]);
+
+  useEffect(() => {
+    fetchSlots();
+  }, [fetchSlots]);
 
   const filteredSpecs = specializations.filter(s => s.name.toLowerCase().includes(searchSpec.toLowerCase()));
-  const filteredDoctors = doctors.filter(d => d.specialization === selectedSpec);
-  const slots = selectedDate ? getAvailableSlotsForDate(format(selectedDate, "yyyy-MM-dd")) : [];
-  const morningSlots = slots.filter(s => s.period === "morning");
-  const afternoonSlots = slots.filter(s => s.period === "afternoon");
-  const availCount = slots.filter(s => s.available).length;
+  const morningSlots = slots.filter(s => {
+    const hour = parseInt(s.time.split(":")[0]);
+    return hour < 12;
+  });
+  const afternoonSlots = slots.filter(s => {
+    const hour = parseInt(s.time.split(":")[0]);
+    return hour >= 12;
+  });
 
-  const handleConfirm = () => {
+  const handleConfirm = async () => {
+    if (!selectedDoctor || !selectedDate || !selectedTime) return;
+    
     setSubmitting(true);
-    setTimeout(() => {
-      setSubmitting(false);
+    setError(null);
+    try {
+      const response = await patientService.createBooking({
+        doctorId: selectedDoctor.id,
+        appointmentDate: format(selectedDate, "yyyy-MM-dd"),
+        appointmentTime: selectedTime,
+        reasonForVisit: reason || undefined,
+      });
+      setBookingCode(response.booking.code);
       setSuccess(true);
-    }, 1500);
+    } catch (err) {
+      console.error("Failed to create booking:", err);
+      let message = "Failed to book appointment. Please try again.";
+      if (axios.isAxiosError(err) && err.response?.data?.message) {
+        message = err.response.data.message;
+      }
+      setError(message);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const resetForm = () => {
+    setStep(0);
+    setSuccess(false);
+    setSelectedSpec("");
+    setSelectedDoctor(null);
+    setSelectedDate(null);
+    setSelectedTime("");
+    setReason("");
+    setAgreed(false);
+    setBookingCode("");
+    setError(null);
   };
 
   if (success) {
@@ -44,8 +180,8 @@ const BookAppointment = () => {
             <div className="w-16 h-16 bg-dash-green/10 rounded-full flex items-center justify-center mx-auto mb-4">
               <Check className="text-dash-green" size={32} />
             </div>
-            <h2 className="text-xl font-bold text-foreground">Appointment Booked! 🎉</h2>
-            <p className="text-2xl font-mono font-bold text-patient mt-3">APT-{Math.random().toString(36).substr(2, 9).toUpperCase()}</p>
+            <h2 className="text-xl font-bold text-foreground">Appointment Booked!</h2>
+            <p className="text-2xl font-mono font-bold text-patient mt-3">{bookingCode}</p>
             <p className="text-sm text-muted-foreground mt-2">Save this code for your records</p>
             <div className="mt-4 p-3 bg-muted rounded-lg text-sm text-left space-y-1">
               <p><strong>Doctor:</strong> {selectedDoctor?.name}</p>
@@ -54,7 +190,7 @@ const BookAppointment = () => {
             </div>
             <div className="mt-6 flex gap-3 justify-center">
               <Button asChild variant="outline"><a href="/patient/appointments">View Appointments</a></Button>
-              <Button className="bg-patient hover:bg-patient/90" onClick={() => { setStep(0); setSuccess(false); setSelectedSpec(""); setSelectedDoctor(null); setSelectedDate(null); setSelectedTime(""); setReason(""); setAgreed(false); }}>Book Another</Button>
+              <Button className="bg-patient hover:bg-patient/90" onClick={resetForm}>Book Another</Button>
             </div>
           </CardContent>
         </Card>
@@ -62,7 +198,6 @@ const BookAppointment = () => {
     );
   }
 
-  // Calendar rendering
   const renderCalendar = () => {
     const monthStart = startOfMonth(calMonth);
     const monthEnd = endOfMonth(calMonth);
@@ -121,6 +256,14 @@ const BookAppointment = () => {
         ))}
       </div>
 
+      {/* Error Alert */}
+      {error && (
+        <div className="flex items-center gap-2 p-4 bg-destructive/10 border border-destructive/20 rounded-lg text-sm text-destructive">
+          <AlertCircle size={16} />
+          {error}
+        </div>
+      )}
+
       {/* Step 1: Specialization */}
       {step === 0 && (
         <div className="space-y-4">
@@ -129,21 +272,30 @@ const BookAppointment = () => {
             <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
             <Input placeholder="Search specializations..." value={searchSpec} onChange={e => setSearchSpec(e.target.value)} className="pl-9" />
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            {filteredSpecs.map(spec => (
-              <button
-                key={spec.name}
-                onClick={() => setSelectedSpec(spec.name)}
-                className={`p-4 rounded-xl border-2 text-left transition-all hover:shadow-md ${
-                  selectedSpec === spec.name ? "border-patient bg-patient/5 shadow-md" : "border-border hover:border-patient/30"
-                }`}
-              >
-                <span className="text-2xl">{spec.icon}</span>
-                <p className="font-semibold text-foreground mt-2">{spec.name}</p>
-                <p className="text-xs text-muted-foreground">{spec.doctorCount} doctors</p>
-              </button>
-            ))}
-          </div>
+          
+          {loadingSpecs ? (
+            <div className="flex items-center justify-center py-12">
+              <Loader2 className="w-6 h-6 animate-spin text-patient" />
+              <span className="ml-2 text-muted-foreground">Loading specializations...</span>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {filteredSpecs.map(spec => (
+                <button
+                  key={spec.name}
+                  onClick={() => setSelectedSpec(spec.name)}
+                  className={`p-4 rounded-xl border-2 text-left transition-all hover:shadow-md ${
+                    selectedSpec === spec.name ? "border-patient bg-patient/5 shadow-md" : "border-border hover:border-patient/30"
+                  }`}
+                >
+                  <span className="text-2xl">{specializationIcons[spec.name] || "🏥"}</span>
+                  <p className="font-semibold text-foreground mt-2">{spec.name}</p>
+                  <p className="text-xs text-muted-foreground">{spec.doctorCount} doctors</p>
+                </button>
+              ))}
+            </div>
+          )}
+          
           <div className="flex justify-end">
             <Button disabled={!selectedSpec} onClick={() => setStep(1)} className="bg-patient hover:bg-patient/90">Continue</Button>
           </div>
@@ -157,43 +309,48 @@ const BookAppointment = () => {
             <Button variant="ghost" size="sm" onClick={() => setStep(0)}><ChevronLeft size={16} /> Back</Button>
             <h2 className="text-xl font-bold text-foreground">Select a {selectedSpec} Doctor</h2>
           </div>
-          <p className="text-sm text-muted-foreground">Showing {filteredDoctors.length} doctors</p>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {filteredDoctors.map(doc => (
-              <button
-                key={doc.id}
-                onClick={() => setSelectedDoctor(doc)}
-                className={`p-5 rounded-xl border-2 text-left transition-all hover:shadow-md ${
-                  selectedDoctor?.id === doc.id ? "border-patient bg-patient/5 shadow-md" : "border-border hover:border-patient/30"
-                }`}
-              >
-                <div className="flex items-center gap-3">
-                  <div className="relative w-14 h-14 rounded-full bg-patient/10 text-patient flex items-center justify-center text-lg font-bold">
-                    {doc.name.split(" ").map(n => n[0]).join("").slice(0, 2)}
-                    {selectedDoctor?.id === doc.id && (
-                      <div className="absolute -top-1 -right-1 w-5 h-5 bg-dash-green rounded-full flex items-center justify-center"><Check size={12} className="text-white" /></div>
-                    )}
-                  </div>
-                  <div>
-                    <p className="font-semibold text-foreground">{doc.name}</p>
-                    <p className="text-xs text-muted-foreground">{doc.specialization}</p>
-                  </div>
-                </div>
-                <div className="mt-3 flex items-center gap-3 text-xs text-muted-foreground">
-                  <span>⭐ {doc.rating} ({doc.reviews})</span>
-                  <span>{doc.experience}</span>
-                  <span className={`flex items-center gap-1 ${doc.availableToday ? "text-dash-green" : "text-destructive"}`}>
-                    <div className={`w-2 h-2 rounded-full ${doc.availableToday ? "bg-dash-green" : "bg-destructive"}`} />
-                    {doc.availableToday ? "Available" : "Busy"}
-                  </span>
-                </div>
-              </button>
-            ))}
-          </div>
-          {filteredDoctors.length === 0 && (
-            <Card className="border-none shadow-sm p-8 text-center">
-              <p className="text-muted-foreground">No doctors found for this specialization</p>
-            </Card>
+          
+          {loadingDoctors ? (
+            <div className="flex items-center justify-center py-12">
+              <Loader2 className="w-6 h-6 animate-spin text-patient" />
+              <span className="ml-2 text-muted-foreground">Loading doctors...</span>
+            </div>
+          ) : (
+            <>
+              <p className="text-sm text-muted-foreground">Showing {doctors.length} doctors</p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {doctors.map(doc => (
+                  <button
+                    key={doc.id}
+                    onClick={() => setSelectedDoctor(doc)}
+                    className={`p-5 rounded-xl border-2 text-left transition-all hover:shadow-md ${
+                      selectedDoctor?.id === doc.id ? "border-patient bg-patient/5 shadow-md" : "border-border hover:border-patient/30"
+                    }`}
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="relative w-14 h-14 rounded-full bg-patient/10 text-patient flex items-center justify-center text-lg font-bold">
+                        {doc.name.split(" ").map(n => n[0]).join("").slice(0, 2)}
+                        {selectedDoctor?.id === doc.id && (
+                          <div className="absolute -top-1 -right-1 w-5 h-5 bg-dash-green rounded-full flex items-center justify-center"><Check size={12} className="text-white" /></div>
+                        )}
+                      </div>
+                      <div>
+                        <p className="font-semibold text-foreground">{doc.name}</p>
+                        <p className="text-xs text-muted-foreground">{doc.specialization}</p>
+                      </div>
+                    </div>
+                    <div className="mt-3 flex items-center gap-3 text-xs text-muted-foreground">
+                      <span>{doc.phone}</span>
+                    </div>
+                  </button>
+                ))}
+              </div>
+              {doctors.length === 0 && !loadingDoctors && (
+                <Card className="border-none shadow-sm p-8 text-center">
+                  <p className="text-muted-foreground">No doctors found for this specialization</p>
+                </Card>
+              )}
+            </>
           )}
           <div className="flex justify-end">
             <Button disabled={!selectedDoctor} onClick={() => setStep(2)} className="bg-patient hover:bg-patient/90">Continue</Button>
@@ -223,53 +380,71 @@ const BookAppointment = () => {
                     <CalendarIcon size={16} className="text-patient" />
                     {format(selectedDate, "EEEE, MMMM d, yyyy")}
                   </p>
-                  <p className="text-sm text-muted-foreground">{availCount} of {slots.length} slots available</p>
 
-                  {/* Morning */}
-                  <div>
-                    <p className="text-xs font-medium text-muted-foreground mb-2 flex items-center gap-1"><Clock size={12} /> Morning</p>
-                    <div className="grid grid-cols-3 gap-2">
-                      {morningSlots.map(slot => (
-                        <button
-                          key={slot.time}
-                          disabled={!slot.available}
-                          onClick={() => setSelectedTime(slot.time)}
-                          className={`py-2.5 rounded-lg text-sm font-medium transition-all ${
-                            selectedTime === slot.time
-                              ? "bg-patient text-white"
-                              : slot.available
-                              ? "border border-border hover:border-patient text-foreground"
-                              : "bg-muted text-muted-foreground cursor-not-allowed"
-                          }`}
-                        >
-                          {slot.display}
-                        </button>
-                      ))}
+                  {loadingSlots ? (
+                    <div className="flex items-center justify-center py-8">
+                      <Loader2 className="w-5 h-5 animate-spin text-patient" />
+                      <span className="ml-2 text-muted-foreground text-sm">Loading available slots...</span>
                     </div>
-                  </div>
+                  ) : doctorUnavailable ? (
+                    <div className="p-4 bg-dash-warning/10 border border-dash-warning/20 rounded-lg text-sm text-dash-warning">
+                      Doctor is not available on this day. Please select another date.
+                    </div>
+                  ) : (
+                    <>
+                      <p className="text-sm text-muted-foreground">{slots.length} slots available</p>
 
-                  {/* Afternoon */}
-                  <div>
-                    <p className="text-xs font-medium text-muted-foreground mb-2 flex items-center gap-1"><Clock size={12} /> Afternoon</p>
-                    <div className="grid grid-cols-3 gap-2">
-                      {afternoonSlots.map(slot => (
-                        <button
-                          key={slot.time}
-                          disabled={!slot.available}
-                          onClick={() => setSelectedTime(slot.time)}
-                          className={`py-2.5 rounded-lg text-sm font-medium transition-all ${
-                            selectedTime === slot.time
-                              ? "bg-patient text-white"
-                              : slot.available
-                              ? "border border-border hover:border-patient text-foreground"
-                              : "bg-muted text-muted-foreground cursor-not-allowed"
-                          }`}
-                        >
-                          {slot.display}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
+                      {/* Morning */}
+                      {morningSlots.length > 0 && (
+                        <div>
+                          <p className="text-xs font-medium text-muted-foreground mb-2 flex items-center gap-1"><Clock size={12} /> Morning</p>
+                          <div className="grid grid-cols-3 gap-2">
+                            {morningSlots.map(slot => (
+                              <button
+                                key={slot.time}
+                                onClick={() => setSelectedTime(slot.time)}
+                                className={`py-2.5 rounded-lg text-sm font-medium transition-all ${
+                                  selectedTime === slot.time
+                                    ? "bg-patient text-white"
+                                    : "border border-border hover:border-patient text-foreground"
+                                }`}
+                              >
+                                {slot.display}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Afternoon */}
+                      {afternoonSlots.length > 0 && (
+                        <div>
+                          <p className="text-xs font-medium text-muted-foreground mb-2 flex items-center gap-1"><Clock size={12} /> Afternoon</p>
+                          <div className="grid grid-cols-3 gap-2">
+                            {afternoonSlots.map(slot => (
+                              <button
+                                key={slot.time}
+                                onClick={() => setSelectedTime(slot.time)}
+                                className={`py-2.5 rounded-lg text-sm font-medium transition-all ${
+                                  selectedTime === slot.time
+                                    ? "bg-patient text-white"
+                                    : "border border-border hover:border-patient text-foreground"
+                                }`}
+                              >
+                                {slot.display}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {slots.length === 0 && !loadingSlots && !doctorUnavailable && (
+                        <div className="p-4 bg-muted rounded-lg text-sm text-muted-foreground text-center">
+                          No slots available for this date
+                        </div>
+                      )}
+                    </>
+                  )}
 
                   {/* Reason */}
                   <div>
@@ -328,7 +503,14 @@ const BookAppointment = () => {
           <div className="flex justify-between">
             <Button variant="outline" onClick={() => setStep(2)}><ChevronLeft size={16} /> Go Back</Button>
             <Button disabled={!agreed || submitting} onClick={handleConfirm} className="bg-patient hover:bg-patient/90 min-w-[160px]">
-              {submitting ? "Booking..." : "Confirm Booking"}
+              {submitting ? (
+                <>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  Booking...
+                </>
+              ) : (
+                "Confirm Booking"
+              )}
             </Button>
           </div>
         </div>

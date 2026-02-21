@@ -13,6 +13,7 @@ import PatientSignUpForm from "@/components/auth/PatientSignUpForm";
 import DoctorSignUpForm from "@/components/auth/DoctorSignUpForm";
 import { authService } from "@/lib/auth.service";
 import { storage } from "@/lib/storage";
+import { patientService } from "@/lib/patient.service";
 import axios from "axios";
 
 type Step = "main" | "role" | "patient-form" | "doctor-form" | "success";
@@ -40,23 +41,17 @@ const Auth = () => {
     const token = params.get('token');
     const refreshToken = params.get('refreshToken');
     
-    console.log('OAuth callback - Token:', token ? 'present' : 'missing');
-    console.log('OAuth callback - RefreshToken:', refreshToken ? 'present' : 'missing');
-    
     if (token) {
       // Store token directly in localStorage
       localStorage.setItem('accessToken', token);
-      console.log('Token stored in localStorage');
       
       if (refreshToken) {
         localStorage.setItem('refreshToken', refreshToken);
-        console.log('RefreshToken stored in localStorage');
       }
       
       // Decode token to get user info
       try {
         const decoded = JSON.parse(atob(token.split('.')[1]));
-        console.log('Decoded token:', decoded);
         
         const user = {
           id: decoded.sub,
@@ -66,17 +61,39 @@ const Auth = () => {
         };
         
         localStorage.setItem('user', JSON.stringify(user));
-        console.log('User stored:', user);
         
         // Clear URL params
         window.history.replaceState({}, document.title, '/auth');
         
-        // Redirect based on role
-        if (user.role === 'doctor') {
-          navigate('/doctor');
-        } else {
-          navigate('/patient');
-        }
+        // Check if user needs to complete profile (for social login)
+        const checkProfileAndRedirect = async () => {
+          try {
+            const profile = await patientService.getProfile();
+            
+            // Check if user is missing required profile data
+            if (!profile.phone || !profile.gender || !profile.dateOfBirth) {
+              navigate('/complete-profile');
+              return;
+            }
+            
+            // Profile complete, redirect based on role
+            if (user.role === 'doctor') {
+              navigate('/doctor');
+            } else {
+              navigate('/patient');
+            }
+          } catch (error) {
+            console.error('Failed to check profile:', error);
+            // If profile check fails, redirect anyway
+            if (user.role === 'doctor') {
+              navigate('/doctor');
+            } else {
+              navigate('/patient');
+            }
+          }
+        };
+        
+        checkProfileAndRedirect();
       } catch (error) {
         console.error('Error decoding token:', error);
         // Even if decoding fails, redirect to patient

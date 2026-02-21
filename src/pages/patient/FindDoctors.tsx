@@ -1,27 +1,85 @@
-import { useState, useMemo } from "react";
-import { Search, Star, Mail, Phone } from "lucide-react";
+import { useState, useEffect, useMemo } from "react";
+import { Search, Loader2, AlertCircle, Mail, Phone } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { doctors, specializations } from "@/data/mockPatientData";
+import { patientService, type Doctor, type Specialization } from "@/lib/patient.service";
 import { Link } from "react-router-dom";
 
 const FindDoctors = () => {
   const [search, setSearch] = useState("");
   const [specFilter, setSpecFilter] = useState("");
   const [sortBy, setSortBy] = useState("relevance");
+  const [doctors, setDoctors] = useState<Doctor[]>([]);
+  const [specializations, setSpecializations] = useState<Specialization[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const fetchData = async () => {
+      setLoading(true);
+      setError(null);
+      try {
+        const [specsResponse] = await Promise.all([
+          patientService.getSpecializations(),
+        ]);
+        setSpecializations(specsResponse.specializations);
+        // For now, we'll load all doctors when no filter is selected
+        // In a real app, you might have a /patient/doctors endpoint without filter
+        setDoctors([]);
+      } catch (err) {
+        console.error("Failed to fetch data:", err);
+        setError("Failed to load data. Please try again.");
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchData();
+  }, []);
+
+  // Fetch doctors when specialization filter changes
+  useEffect(() => {
+    if (!specFilter) {
+      setDoctors([]);
+      return;
+    }
+    const fetchDoctors = async () => {
+      setLoading(true);
+      setError(null);
+      try {
+        const response = await patientService.getDoctorsBySpecialization(specFilter);
+        setDoctors(response.doctors);
+      } catch (err) {
+        console.error("Failed to fetch doctors:", err);
+        setDoctors([]);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchDoctors();
+  }, [specFilter]);
 
   const filtered = useMemo(() => {
     let list = doctors;
     if (search) {
       const q = search.toLowerCase();
-      list = list.filter(d => d.name.toLowerCase().includes(q) || d.specialization.toLowerCase().includes(q));
+      list = list.filter(d => 
+        d.name.toLowerCase().includes(q) || 
+        d.specialization.toLowerCase().includes(q)
+      );
     }
-    if (specFilter) list = list.filter(d => d.specialization === specFilter);
-    if (sortBy === "rating") list = [...list].sort((a, b) => b.rating - a.rating);
     if (sortBy === "name") list = [...list].sort((a, b) => a.name.localeCompare(b.name));
     return list;
-  }, [search, specFilter, sortBy]);
+  }, [search, sortBy, doctors]);
+
+  if (loading && specializations.length === 0) {
+    return (
+      <div className="flex items-center justify-center min-h-[40vh]">
+        <Loader2 className="w-6 h-6 animate-spin text-patient" />
+        <span className="ml-2 text-muted-foreground">Loading...</span>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6 animate-fade-in">
@@ -32,34 +90,67 @@ const FindDoctors = () => {
           <p className="text-sm text-muted-foreground mb-4">Search by name or specialization</p>
           <div className="relative max-w-xl">
             <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-            <Input placeholder="Search by doctor name or specialization..." value={search} onChange={e => setSearch(e.target.value)} className="pl-10 h-11" />
+            <Input 
+              placeholder="Search by doctor name..." 
+              value={search} 
+              onChange={e => setSearch(e.target.value)} 
+              className="pl-10 h-11" 
+            />
           </div>
         </CardContent>
       </Card>
 
+      {/* Error */}
+      {error && (
+        <div className="flex items-center gap-2 p-4 bg-destructive/10 border border-destructive/20 rounded-lg text-sm text-destructive">
+          <AlertCircle size={16} />
+          {error}
+        </div>
+      )}
+
       {/* Filters */}
       <div className="flex flex-wrap gap-3 items-center">
-        <select value={specFilter} onChange={e => setSpecFilter(e.target.value)} className="text-sm border border-border rounded-lg px-3 py-2 bg-background">
-          <option value="">All Specializations</option>
-          {specializations.map(s => <option key={s.name} value={s.name}>{s.name}</option>)}
+        <select 
+          value={specFilter} 
+          onChange={e => setSpecFilter(e.target.value)} 
+          className="text-sm border border-border rounded-lg px-3 py-2 bg-background"
+        >
+          <option value="">Select Specialization</option>
+          {specializations.map(s => (
+            <option key={s.name} value={s.name}>{s.name} ({s.doctorCount})</option>
+          ))}
         </select>
-        <select value={sortBy} onChange={e => setSortBy(e.target.value)} className="text-sm border border-border rounded-lg px-3 py-2 bg-background">
+        <select 
+          value={sortBy} 
+          onChange={e => setSortBy(e.target.value)} 
+          className="text-sm border border-border rounded-lg px-3 py-2 bg-background"
+        >
           <option value="relevance">Sort by: Relevance</option>
-          <option value="rating">Sort by: Rating</option>
           <option value="name">Sort by: Name</option>
         </select>
-        {(specFilter || search) && (
+        {specFilter && (
           <Button variant="ghost" size="sm" onClick={() => { setSearch(""); setSpecFilter(""); }}>Clear Filters</Button>
         )}
       </div>
 
       {/* Results */}
-      {filtered.length === 0 ? (
+      {!specFilter ? (
+        <Card className="border-none shadow-sm p-10 text-center">
+          <Search size={48} className="mx-auto text-muted-foreground mb-3" />
+          <p className="font-medium text-foreground">Select a specialization to find doctors</p>
+          <p className="text-sm text-muted-foreground mt-1">Use the dropdown above to filter by specialization</p>
+        </Card>
+      ) : loading ? (
+        <div className="flex items-center justify-center py-12">
+          <Loader2 className="w-6 h-6 animate-spin text-patient" />
+          <span className="ml-2 text-muted-foreground">Loading doctors...</span>
+        </div>
+      ) : filtered.length === 0 ? (
         <Card className="border-none shadow-sm p-10 text-center">
           <Search size={48} className="mx-auto text-muted-foreground mb-3" />
           <p className="font-medium text-foreground">No doctors found</p>
           <p className="text-sm text-muted-foreground mt-1">Try adjusting your search or filters</p>
-          <Button variant="ghost" className="mt-3" onClick={() => { setSearch(""); setSpecFilter(""); }}>Clear Filters</Button>
+          <Button variant="ghost" className="mt-3" onClick={() => { setSearch(""); }}>Clear Search</Button>
         </Card>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -77,15 +168,6 @@ const FindDoctors = () => {
                 </div>
 
                 <div className="space-y-2 text-sm text-muted-foreground">
-                  <div className="flex items-center gap-2">
-                    <Star size={14} className="text-dash-warning fill-dash-warning" />
-                    {doc.rating} ({doc.reviews} reviews)
-                  </div>
-                  <p>{doc.experience} · {doc.patients}+ patients</p>
-                  <div className={`flex items-center gap-1.5 ${doc.availableToday ? "text-dash-green" : "text-destructive"}`}>
-                    <div className={`w-2 h-2 rounded-full ${doc.availableToday ? "bg-dash-green" : "bg-destructive"}`} />
-                    {doc.availableToday ? "Available today" : "Not available today"}
-                  </div>
                   <div className="flex items-center gap-2"><Phone size={12} />{doc.phone}</div>
                   <div className="flex items-center gap-2"><Mail size={12} />{doc.email}</div>
                 </div>

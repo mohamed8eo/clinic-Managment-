@@ -128,11 +128,12 @@ export const authService = {
     dateOfBirth: string;
     gender: "male" | "female" | "other";
     address?: string;
-  }): Promise<AuthResponse> {
-    const response = await apiClient.post<AuthResponse>(
-      "/auth/socailProvider/moreInfo",
-      data,
-    );
+  }): Promise<{ success: boolean; message: string; user: User }> {
+    const response = await apiClient.post<{
+      success: boolean;
+      message: string;
+      user: User;
+    }>("/auth/socailProvider/moreInfo", data);
 
     if (response.data.user) {
       storage.setUser(response.data.user);
