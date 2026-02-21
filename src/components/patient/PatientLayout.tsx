@@ -122,11 +122,17 @@ const PatientLayout = () => {
         <nav className="flex-1 py-4 px-3 space-y-1">
           {navItems.map((item) => {
             const isActive = currentPath === item.path;
+            const tutorialId =
+              item.path === "/patient/appointments" ? "nav-appointments" :
+              item.path === "/patient/doctors" ? "nav-doctors" :
+              item.path === "/patient/history" ? "nav-history" :
+              item.path === "/patient/settings" ? "nav-settings" : undefined;
             return (
               <Link
                 key={item.path}
                 to={item.path}
                 onClick={() => setSidebarOpen(false)}
+                data-tutorial={tutorialId}
                 className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
                   isActive
                     ? "bg-patient/10 text-patient border-l-[3px] border-patient"

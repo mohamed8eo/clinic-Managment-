@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
+import OnboardingTutorial, { useShowTutorial } from "@/components/patient/OnboardingTutorial";
 import { Calendar, CalendarPlus, Clipboard, XCircle, Clock, Search, FileText, ChevronLeft, ChevronRight, Loader2, AlertCircle, Users } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -24,6 +25,8 @@ const statusColors: Record<string, string> = {
 
 const Home = () => {
   const [tipIndex, setTipIndex] = useState(0);
+  const showTutorial = useShowTutorial();
+  const [tutorialActive, setTutorialActive] = useState(showTutorial);
   const [patientInfo, setPatientInfo] = useState<CompletePatientInfo | null>(null);
   const [upcomingBookings, setUpcomingBookings] = useState<Booking[]>([]);
   const [loading, setLoading] = useState(true);
@@ -203,7 +206,7 @@ const Home = () => {
             <CardContent className="p-5">
               <h3 className="font-semibold text-foreground mb-4">Quick Actions</h3>
               <div className="space-y-3">
-                <Link to="/patient/book" className="flex items-center gap-3 p-3 rounded-xl bg-patient/10 hover:bg-patient/20 transition-colors">
+                <Link to="/patient/book" data-tutorial="quick-book" className="flex items-center gap-3 p-3 rounded-xl bg-patient/10 hover:bg-patient/20 transition-colors">
                   <CalendarPlus className="text-patient" size={20} />
                   <span className="font-medium text-sm text-foreground">Book New Appointment</span>
                 </Link>
@@ -268,6 +271,10 @@ const Home = () => {
           </Card>
         </div>
       </div>
+
+      {tutorialActive && (
+        <OnboardingTutorial onComplete={() => setTutorialActive(false)} />
+      )}
     </div>
   );
 };
