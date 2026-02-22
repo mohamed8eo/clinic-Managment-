@@ -33,7 +33,17 @@ const Navbar = () => {
       className={`fixed top-0 left-0 right-0 z-50 glass border-b transition-shadow duration-300 ${scrolled ? "card-shadow" : ""}`}
     >
       <div className="container mx-auto flex items-center justify-between h-16 px-4">
-        <Link to="/" className="flex items-center gap-2">
+        <Link
+          to="/"
+          onClick={(e) => {
+            if (location.pathname === "/") {
+              e.preventDefault();
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }
+            setMobileOpen(false);
+          }}
+          className="flex items-center gap-2"
+        >
           <div className="w-9 h-9 rounded-lg bg-hero-gradient flex items-center justify-center">
             <Heart className="w-5 h-5 text-primary-foreground" />
           </div>
