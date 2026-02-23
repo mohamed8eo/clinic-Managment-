@@ -1,12 +1,12 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { ChevronLeft, ChevronRight, X, Mail, Phone, MapPin, Cake } from "lucide-react";
+import { ChevronLeft, ChevronRight, X, Mail, Phone, MapPin, Cake, Loader2 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { appointments, statusColors, statusDotColors, type Appointment } from "@/data/mockDoctorData";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
+import { doctorService, DoctorAppointment } from "@/lib/doctor.service";
 
 type View = "today" | "week" | "month";
 
@@ -22,16 +22,42 @@ function calcAge(dob: string) {
   return Math.floor((Date.now() - new Date(dob).getTime()) / (365.25 * 86400000));
 }
 
+const statusColors: Record<string, string> = {
+  completed: "bg-dash-green/10 border-dash-green/20 text-dash-green",
+  confirmed: "bg-dash-teal/10 border-dash-teal/20 text-dash-teal",
+  booked: "bg-dash-blue/10 border-dash-blue/20 text-dash-blue",
+  cancelled: "bg-destructive/10 border-destructive/20 text-destructive",
+  "no-show": "bg-muted border-muted-foreground/20 text-muted-foreground",
+};
+
+const statusDotColors: Record<string, string> = {
+  completed: "bg-dash-green",
+  confirmed: "bg-dash-teal",
+  booked: "bg-dash-blue",
+  cancelled: "bg-destructive",
+  "no-show": "bg-muted-foreground",
+};
+
 export default function CalendarPage() {
   const [view, setView] = useState<View>("today");
-  const [selectedApt, setSelectedApt] = useState<Appointment | null>(null);
+  const [selectedApt, setSelectedApt] = useState<DoctorAppointment | null>(null);
   const [monthOffset, setMonthOffset] = useState(0);
+  const [notes, setNotes] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [savingNotes, setSavingNotes] = useState(false);
   const { toast } = useToast();
+
+  const [todayAppointments, setTodayAppointments] = useState<DoctorAppointment[]>([]);
+  const [weekData, setWeekData] = useState<{
+    days: Array<{ date: string; dayName: string; appointments: DoctorAppointment[]; count: number }>;
+  } | null>(null);
+  const [monthData, setMonthData] = useState<{
+    days: Array<{ date: string; dayName: string; appointments: DoctorAppointment[]; count: number }>;
+  } | null>(null);
 
   const today = new Date();
   const todayStr = today.toISOString().split("T")[0];
 
-  // Week dates
   const dayOfWeek = today.getDay();
   const monday = new Date(today);
   monday.setDate(today.getDate() - ((dayOfWeek + 6) % 7));
@@ -41,7 +67,6 @@ export default function CalendarPage() {
     return d;
   });
 
-  // Month dates
   const monthDate = new Date(today.getFullYear(), today.getMonth() + monthOffset, 1);
   const monthYear = monthDate.toLocaleDateString("en-US", { month: "long", year: "numeric" });
   const firstDay = new Date(monthDate.getFullYear(), monthDate.getMonth(), 1);
@@ -55,11 +80,57 @@ export default function CalendarPage() {
     return d;
   });
 
-  const getApptsForDate = (dateStr: string) => appointments.filter((a) => a.date === dateStr);
+  useEffect(() => {
+    fetchAppointments();
+  }, [view, monthOffset]);
+
+  const fetchAppointments = async () => {
+    setLoading(true);
+    try {
+      if (view === "today") {
+        const data = await doctorService.getTodayAppointments();
+        setTodayAppointments(data.appointments);
+      } else if (view === "week") {
+        const data = await doctorService.getWeekAppointments();
+        setWeekData(data);
+      } else if (view === "month") {
+        const data = await doctorService.getMonthAppointments();
+        setMonthData(data);
+      }
+    } catch (error) {
+      toast({ title: "Failed to load appointments", variant: "destructive" });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSaveNotes = async () => {
+    if (!selectedApt) return;
+    setSavingNotes(true);
+    try {
+      await doctorService.updateAppointmentStatus(selectedApt.id, selectedApt.status, notes);
+      toast({ title: "Notes saved" });
+    } catch {
+      toast({ title: "Failed to save notes", variant: "destructive" });
+    } finally {
+      setSavingNotes(false);
+    }
+  };
+
+  const getApptsForDate = (dateStr: string): DoctorAppointment[] => {
+    if (weekData) {
+      const day = weekData.days.find((d) => d.date === dateStr);
+      return day?.appointments || [];
+    }
+    if (monthData) {
+      const day = monthData.days.find((d) => d.date === dateStr);
+      return day?.appointments || [];
+    }
+    return [];
+  };
 
   return (
     <div className="space-y-6">
-      {/* View Toggle */}
       <div className="flex gap-2">
         {(["today", "week", "month"] as View[]).map((v) => (
           <Button key={v} variant={view === v ? "default" : "outline"} size="sm"
@@ -72,125 +143,130 @@ export default function CalendarPage() {
 
       <div className="flex gap-6">
         <div className="flex-1">
-          <AnimatePresence mode="wait">
-            {view === "today" && (
-              <motion.div key="today" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                <Card className="border shadow-sm">
-                  <CardHeader className="pb-3">
-                    <CardTitle className="text-base">
-                      {today.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" })}
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="space-y-1">
-                      {timeSlots.map((slot) => {
-                        const apt = appointments.find((a) => a.date === todayStr && a.time === slot);
-                        return (
-                          <div key={slot} className="flex items-stretch gap-3 min-h-[44px]">
-                            <span className="w-20 shrink-0 py-2 text-xs text-muted-foreground">{slot}</span>
-                            {apt ? (
-                              <button
-                                onClick={() => setSelectedApt(apt)}
-                                className={cn(
-                                  "flex-1 rounded-lg border px-3 py-2 text-left text-sm transition-all hover:shadow-md cursor-pointer",
-                                  apt.status === "cancelled" ? "bg-destructive/5 border-destructive/20 line-through opacity-60" :
-                                  apt.status === "completed" ? "bg-dash-green/5 border-dash-green/20" :
-                                  apt.status === "confirmed" ? "bg-dash-teal/5 border-dash-teal/20" :
-                                  "bg-dash-blue/5 border-dash-blue/20"
-                                )}>
-                                <span className="font-medium">{apt.patient.name}</span>
-                                <span className="ml-2 text-xs text-muted-foreground">· {apt.reason}</span>
+          {loading ? (
+            <div className="flex items-center justify-center py-20">
+              <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+            </div>
+          ) : (
+            <AnimatePresence mode="wait">
+              {view === "today" && (
+                <motion.div key="today" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                  <Card className="border shadow-sm">
+                    <CardHeader className="pb-3">
+                      <CardTitle className="text-base">
+                        {today.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" })}
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="space-y-1">
+                        {timeSlots.map((slot) => {
+                          const apt = todayAppointments.find((a) => a.time === slot);
+                          return (
+                            <div key={slot} className="flex items-stretch gap-3 min-h-[44px]">
+                              <span className="w-20 shrink-0 py-2 text-xs text-muted-foreground">{slot}</span>
+                              {apt ? (
+                                <button
+                                  onClick={() => { setSelectedApt(apt); setNotes(apt.notes || ""); }}
+                                  className={cn(
+                                    "flex-1 rounded-lg border px-3 py-2 text-left text-sm transition-all hover:shadow-md cursor-pointer",
+                                    apt.status === "cancelled" ? "bg-destructive/5 border-destructive/20 line-through opacity-60" :
+                                    apt.status === "completed" ? "bg-dash-green/5 border-dash-green/20" :
+                                    apt.status === "confirmed" ? "bg-dash-teal/5 border-dash-teal/20" :
+                                    "bg-dash-blue/5 border-dash-blue/20"
+                                  )}>
+                                  <span className="font-medium">{apt.patient.name}</span>
+                                  <span className="ml-2 text-xs text-muted-foreground">· {apt.reasonForVisit || "General consultation"}</span>
+                                </button>
+                              ) : (
+                                <div className="flex-1 rounded-lg border border-dashed border-border/50 bg-muted/30" />
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </CardContent>
+                  </Card>
+                </motion.div>
+              )}
+
+              {view === "week" && weekData && (
+                <motion.div key="week" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                  <div className="grid grid-cols-7 gap-2">
+                    {weekDates.map((d) => {
+                      const ds = d.toISOString().split("T")[0];
+                      const dayApts = getApptsForDate(ds);
+                      const isToday = ds === todayStr;
+                      return (
+                        <Card key={ds} className={cn("border shadow-sm", isToday && "ring-2 ring-dash-green")}>
+                          <CardHeader className="p-3 pb-1">
+                            <p className={cn("text-xs font-medium", isToday ? "text-dash-green" : "text-muted-foreground")}>
+                              {d.toLocaleDateString("en-US", { weekday: "short" })}
+                            </p>
+                            <p className="text-lg font-bold">{d.getDate()}</p>
+                          </CardHeader>
+                          <CardContent className="p-3 pt-0 space-y-1">
+                            {dayApts.length === 0 && <p className="text-[10px] text-muted-foreground">No appts</p>}
+                            {dayApts.slice(0, 4).map((a) => (
+                              <button key={a.id} onClick={() => { setSelectedApt(a); setNotes(a.notes || ""); }}
+                                className="w-full rounded border p-1.5 text-left text-[11px] hover:bg-muted/50 transition-colors">
+                                <div className="flex items-center gap-1">
+                                  <span className={cn("h-1.5 w-1.5 rounded-full shrink-0", statusDotColors[a.status])} />
+                                  <span className="truncate font-medium">{a.patient.name}</span>
+                                </div>
+                                <p className="text-muted-foreground truncate">{a.time}</p>
                               </button>
-                            ) : (
-                              <div className="flex-1 rounded-lg border border-dashed border-border/50 bg-muted/30" />
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </CardContent>
-                </Card>
-              </motion.div>
-            )}
+                            ))}
+                            {dayApts.length > 4 && <p className="text-[10px] text-dash-blue">+{dayApts.length - 4} more</p>}
+                          </CardContent>
+                        </Card>
+                      );
+                    })}
+                  </div>
+                </motion.div>
+              )}
 
-            {view === "week" && (
-              <motion.div key="week" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                <div className="grid grid-cols-7 gap-2">
-                  {weekDates.map((d) => {
-                    const ds = d.toISOString().split("T")[0];
-                    const dayApts = getApptsForDate(ds);
-                    const isToday = ds === todayStr;
-                    return (
-                      <Card key={ds} className={cn("border shadow-sm", isToday && "ring-2 ring-dash-green")}>
-                        <CardHeader className="p-3 pb-1">
-                          <p className={cn("text-xs font-medium", isToday ? "text-dash-green" : "text-muted-foreground")}>
-                            {d.toLocaleDateString("en-US", { weekday: "short" })}
-                          </p>
-                          <p className="text-lg font-bold">{d.getDate()}</p>
-                        </CardHeader>
-                        <CardContent className="p-3 pt-0 space-y-1">
-                          {dayApts.length === 0 && <p className="text-[10px] text-muted-foreground">No appts</p>}
-                          {dayApts.slice(0, 4).map((a) => (
-                            <button key={a.id} onClick={() => setSelectedApt(a)}
-                              className="w-full rounded border p-1.5 text-left text-[11px] hover:bg-muted/50 transition-colors">
-                              <div className="flex items-center gap-1">
-                                <span className={cn("h-1.5 w-1.5 rounded-full shrink-0", statusDotColors[a.status])} />
-                                <span className="truncate font-medium">{a.patient.name}</span>
-                              </div>
-                              <p className="text-muted-foreground truncate">{a.time}</p>
+              {view === "month" && monthData && (
+                <motion.div key="month" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                  <Card className="border shadow-sm">
+                    <CardHeader className="flex flex-row items-center justify-between pb-3">
+                      <Button variant="ghost" size="icon" onClick={() => setMonthOffset((o) => o - 1)}><ChevronLeft className="h-4 w-4" /></Button>
+                      <CardTitle className="text-base">{monthYear}</CardTitle>
+                      <Button variant="ghost" size="icon" onClick={() => setMonthOffset((o) => o + 1)}><ChevronRight className="h-4 w-4" /></Button>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="grid grid-cols-7 gap-1">
+                        {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => (
+                          <div key={d} className="p-2 text-center text-xs font-medium text-muted-foreground">{d}</div>
+                        ))}
+                        {monthCells.map((d, i) => {
+                          if (!d) return <div key={i} />;
+                          const ds = d.toISOString().split("T")[0];
+                          const dayApts = getApptsForDate(ds);
+                          const isToday = ds === todayStr;
+                          return (
+                            <button key={i} onClick={() => { if (dayApts.length) { setSelectedApt(dayApts[0]); setNotes(dayApts[0].notes || ""); } }}
+                              className={cn(
+                                "min-h-[80px] rounded-lg border p-1.5 text-left transition-colors hover:bg-muted/50",
+                                isToday && "ring-2 ring-dash-green"
+                              )}>
+                              <p className={cn("text-xs font-medium", isToday ? "text-dash-green" : "")}>{d.getDate()}</p>
+                              {dayApts.length > 0 && (
+                                <span className="mt-1 inline-block rounded-full bg-dash-green/10 px-1.5 py-0.5 text-[10px] font-medium text-dash-green">
+                                  {dayApts.length} appts
+                                </span>
+                              )}
                             </button>
-                          ))}
-                          {dayApts.length > 4 && <p className="text-[10px] text-dash-blue">+{dayApts.length - 4} more</p>}
-                        </CardContent>
-                      </Card>
-                    );
-                  })}
-                </div>
-              </motion.div>
-            )}
-
-            {view === "month" && (
-              <motion.div key="month" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                <Card className="border shadow-sm">
-                  <CardHeader className="flex flex-row items-center justify-between pb-3">
-                    <Button variant="ghost" size="icon" onClick={() => setMonthOffset((o) => o - 1)}><ChevronLeft className="h-4 w-4" /></Button>
-                    <CardTitle className="text-base">{monthYear}</CardTitle>
-                    <Button variant="ghost" size="icon" onClick={() => setMonthOffset((o) => o + 1)}><ChevronRight className="h-4 w-4" /></Button>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="grid grid-cols-7 gap-1">
-                      {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => (
-                        <div key={d} className="p-2 text-center text-xs font-medium text-muted-foreground">{d}</div>
-                      ))}
-                      {monthCells.map((d, i) => {
-                        if (!d) return <div key={i} />;
-                        const ds = d.toISOString().split("T")[0];
-                        const dayApts = getApptsForDate(ds);
-                        const isToday = ds === todayStr;
-                        return (
-                          <button key={i} onClick={() => { if (dayApts.length) setSelectedApt(dayApts[0]); }}
-                            className={cn(
-                              "min-h-[80px] rounded-lg border p-1.5 text-left transition-colors hover:bg-muted/50",
-                              isToday && "ring-2 ring-dash-green"
-                            )}>
-                            <p className={cn("text-xs font-medium", isToday ? "text-dash-green" : "")}>{d.getDate()}</p>
-                            {dayApts.length > 0 && (
-                              <span className="mt-1 inline-block rounded-full bg-dash-green/10 px-1.5 py-0.5 text-[10px] font-medium text-dash-green">
-                                {dayApts.length} appts
-                              </span>
-                            )}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </CardContent>
-                </Card>
-              </motion.div>
-            )}
-          </AnimatePresence>
+                          );
+                        })}
+                      </div>
+                    </CardContent>
+                  </Card>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          )}
         </div>
 
-        {/* Side Panel */}
         <AnimatePresence>
           {selectedApt && (
             <motion.div
@@ -217,21 +293,27 @@ export default function CalendarPage() {
                   </div>
                   <div className="rounded-lg bg-muted/50 p-2 text-center text-sm font-medium">{selectedApt.code}</div>
                   <p className="text-sm"><strong>Date:</strong> {selectedApt.date} at {selectedApt.time}</p>
-                  <p className="text-sm"><strong>Reason:</strong> {selectedApt.reason}</p>
+                  <p className="text-sm"><strong>Reason:</strong> {selectedApt.reasonForVisit || "General consultation"}</p>
 
                   <div className="space-y-2 border-t pt-3">
                     <div className="flex items-center gap-2 text-sm"><Mail className="h-3.5 w-3.5 text-muted-foreground" /> {selectedApt.patient.email}</div>
                     <div className="flex items-center gap-2 text-sm"><Phone className="h-3.5 w-3.5 text-muted-foreground" /> {selectedApt.patient.phone}</div>
-                    <div className="flex items-center gap-2 text-sm"><Cake className="h-3.5 w-3.5 text-muted-foreground" /> {selectedApt.patient.dateOfBirth} (Age {calcAge(selectedApt.patient.dateOfBirth)})</div>
-                    <div className="flex items-center gap-2 text-sm"><MapPin className="h-3.5 w-3.5 text-muted-foreground" /> {selectedApt.patient.address}</div>
-                    <p className="text-sm capitalize"><strong>Gender:</strong> {selectedApt.patient.gender}</p>
+                    {selectedApt.patient.dateOfBirth && (
+                      <div className="flex items-center gap-2 text-sm"><Cake className="h-3.5 w-3.5 text-muted-foreground" /> {selectedApt.patient.dateOfBirth} (Age {calcAge(selectedApt.patient.dateOfBirth)})</div>
+                    )}
+                    {selectedApt.patient.address && (
+                      <div className="flex items-center gap-2 text-sm"><MapPin className="h-3.5 w-3.5 text-muted-foreground" /> {selectedApt.patient.address}</div>
+                    )}
+                    {selectedApt.patient.gender && (
+                      <p className="text-sm capitalize"><strong>Gender:</strong> {selectedApt.patient.gender}</p>
+                    )}
                   </div>
 
                   <div className="space-y-2 border-t pt-3">
                     <label className="text-sm font-medium">Doctor Notes</label>
-                    <Textarea placeholder="Add notes..." className="text-sm" rows={3} />
-                    <Button size="sm" className="bg-dash-green hover:bg-dash-green/90 w-full"
-                      onClick={() => toast({ title: "✅ Notes saved" })}>
+                    <Textarea placeholder="Add notes..." className="text-sm" rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} />
+                    <Button size="sm" className="bg-dash-green hover:bg-dash-green/90 w-full" onClick={handleSaveNotes} disabled={savingNotes}>
+                      {savingNotes && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                       Save Notes
                     </Button>
                   </div>
