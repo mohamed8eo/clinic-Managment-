@@ -1,13 +1,10 @@
-import { useEffect } from "react";
-import { useLocation } from "react-router-dom";
-import { track } from "@vercel/analytics"; // import Vercel Analytics
-
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { LanguageProvider } from "@/contexts/LanguageContext";
+import { Analytics } from "@vercel/analytics/react";
 
 import Index from "./pages/Index";
 import Auth from "./pages/Auth";
@@ -39,7 +36,6 @@ const App = () => (
         <Toaster />
         <Sonner />
         <BrowserRouter>
-          <AnalyticsTracker /> {/* Pageview tracking */}
           <Routes>
             <Route
               path="/"
@@ -98,6 +94,7 @@ const App = () => (
             </Route>
             <Route path="*" element={<NotFound />} />
           </Routes>
+          <Analytics />
         </BrowserRouter>
       </TooltipProvider>
     </LanguageProvider>
@@ -105,16 +102,3 @@ const App = () => (
 );
 
 export default App;
-
-// ------------------------------
-// Analytics tracker for React Router
-// ------------------------------
-const AnalyticsTracker = () => {
-  const location = useLocation();
-
-  useEffect(() => {
-    track("pageview", { path: location.pathname });
-  }, [location]);
-
-  return null;
-};
