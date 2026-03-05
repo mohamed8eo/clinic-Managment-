@@ -202,6 +202,17 @@ export default function Patients() {
                               <p className="text-xs text-muted-foreground">
                                 {v.date} at {v.time}
                               </p>
+                              {v.doctor?.name && (
+                                <p className="text-[11px] text-muted-foreground">
+                                  Doctor: <span className="font-medium">{v.doctor.name}</span>
+                                  {v.doctor.specialization ? ` · ${v.doctor.specialization}` : ""}
+                                </p>
+                              )}
+                              {v.notes && (
+                                <p className="mt-1 text-[11px] text-dash-green line-clamp-2">
+                                  Notes: {v.notes}
+                                </p>
+                              )}
                             </div>
                             <span className={cn("rounded-full border px-2 py-0.5 text-xs font-medium capitalize", statusColors[v.status])}>
                               {v.status}

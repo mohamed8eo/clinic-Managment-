@@ -108,8 +108,30 @@ export default function CalendarPage() {
     if (!selectedApt) return;
     setSavingNotes(true);
     try {
-      await doctorService.updateAppointmentStatus(selectedApt.id, selectedApt.status, notes);
-      toast({ title: "Notes saved" });
+      // Decide whether to complete the visit or just save notes
+      let targetStatus = selectedApt.status;
+
+      try {
+        const appointmentDate = selectedApt.date;
+        const timePart = selectedApt.rawTime?.substring(0, 5);
+        if (appointmentDate && timePart) {
+          const appointmentDateTime = new Date(`${appointmentDate}T${timePart}:00`);
+          const now = new Date();
+
+          // If the appointment time has passed or is now, mark as completed
+          if (appointmentDateTime <= now) {
+            targetStatus = "completed";
+          }
+        }
+      } catch {
+        // If anything goes wrong with time parsing, fall back to existing status
+      }
+
+      await doctorService.updateAppointmentStatus(selectedApt.id, targetStatus, notes);
+      toast({ title: targetStatus === "completed" ? "Visit completed with notes" : "Notes saved" });
+
+      // Refresh calendar data so status/notes are in sync
+      await fetchAppointments();
     } catch {
       toast({ title: "Failed to save notes", variant: "destructive" });
     } finally {
@@ -127,6 +149,16 @@ export default function CalendarPage() {
       return day?.appointments || [];
     }
     return [];
+  };
+
+  const getAppointmentDateTime = (apt: DoctorAppointment) => {
+    try {
+      const timePart = apt.rawTime?.substring(0, 5);
+      if (!apt.date || !timePart) return null;
+      return new Date(`${apt.date}T${timePart}:00`);
+    } catch {
+      return null;
+    }
   };
 
   return (
@@ -191,24 +223,42 @@ export default function CalendarPage() {
 
               {view === "week" && weekData && (
                 <motion.div key="week" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                  <div className="grid grid-cols-7 gap-2">
+                  <div className="flex gap-3 overflow-x-auto pb-2">
                     {weekDates.map((d) => {
                       const ds = d.toISOString().split("T")[0];
                       const dayApts = getApptsForDate(ds);
                       const isToday = ds === todayStr;
                       return (
-                        <Card key={ds} className={cn("border shadow-sm", isToday && "ring-2 ring-dash-green")}>
-                          <CardHeader className="p-3 pb-1">
-                            <p className={cn("text-xs font-medium", isToday ? "text-dash-green" : "text-muted-foreground")}>
-                              {d.toLocaleDateString("en-US", { weekday: "short" })}
-                            </p>
-                            <p className="text-lg font-bold">{d.getDate()}</p>
+                        <Card
+                          key={ds}
+                          className={cn(
+                            "border shadow-sm min-w-[170px] max-w-[220px] shrink-0",
+                            isToday && "ring-2 ring-dash-green",
+                          )}
+                        >
+                          <CardHeader className="p-3 pb-2">
+                            <div className="flex items-center justify-between">
+                              <p className={cn("text-xs font-medium", isToday ? "text-dash-green" : "text-muted-foreground")}>
+                                {d.toLocaleDateString("en-US", { weekday: "short" })}
+                              </p>
+                              <p className="text-xs text-muted-foreground">
+                                {d.toLocaleDateString("en-US", { month: "short" })}
+                              </p>
+                            </div>
+                            <div className="flex items-end justify-between">
+                              <p className="text-lg font-bold">{d.getDate()}</p>
+                              {dayApts.length > 0 && (
+                                <span className="rounded-full bg-dash-green/10 px-2 py-0.5 text-[10px] font-medium text-dash-green">
+                                  {dayApts.length} appts
+                                </span>
+                              )}
+                            </div>
                           </CardHeader>
-                          <CardContent className="p-3 pt-0 space-y-1">
+                          <CardContent className="p-3 pt-0 space-y-2">
                             {dayApts.length === 0 && <p className="text-[10px] text-muted-foreground">No appts</p>}
                             {dayApts.slice(0, 4).map((a) => (
                               <button key={a.id} onClick={() => { setSelectedApt(a); setNotes(a.notes || ""); }}
-                                className="w-full rounded border p-1.5 text-left text-[11px] hover:bg-muted/50 transition-colors">
+                                className="w-full rounded-lg border p-2 text-left text-[11px] hover:bg-muted/50 transition-colors">
                                 <div className="flex items-center gap-1">
                                   <span className={cn("h-1.5 w-1.5 rounded-full shrink-0", statusDotColors[a.status])} />
                                   <span className="truncate font-medium">{a.patient.name}</span>
@@ -216,7 +266,9 @@ export default function CalendarPage() {
                                 <p className="text-muted-foreground truncate">{a.time}</p>
                               </button>
                             ))}
-                            {dayApts.length > 4 && <p className="text-[10px] text-dash-blue">+{dayApts.length - 4} more</p>}
+                            {dayApts.length > 4 && (
+                              <p className="text-[10px] text-dash-blue">+{dayApts.length - 4} more</p>
+                            )}
                           </CardContent>
                         </Card>
                       );
@@ -243,17 +295,39 @@ export default function CalendarPage() {
                           const ds = d.toISOString().split("T")[0];
                           const dayApts = getApptsForDate(ds);
                           const isToday = ds === todayStr;
+                          const dots = dayApts.slice(0, 3).map((a) => a.status);
                           return (
                             <button key={i} onClick={() => { if (dayApts.length) { setSelectedApt(dayApts[0]); setNotes(dayApts[0].notes || ""); } }}
                               className={cn(
-                                "min-h-[80px] rounded-lg border p-1.5 text-left transition-colors hover:bg-muted/50",
+                                "min-h-[78px] sm:min-h-[90px] rounded-lg border p-2 text-left transition-colors hover:bg-muted/50",
                                 isToday && "ring-2 ring-dash-green"
                               )}>
-                              <p className={cn("text-xs font-medium", isToday ? "text-dash-green" : "")}>{d.getDate()}</p>
+                              <div className="flex items-center justify-between">
+                                <p className={cn("text-xs font-medium", isToday ? "text-dash-green" : "")}>
+                                  {d.getDate()}
+                                </p>
+                                {dayApts.length > 0 && (
+                                  <span className="rounded-full bg-dash-green/10 px-1.5 py-0.5 text-[10px] font-medium text-dash-green">
+                                    {dayApts.length}
+                                  </span>
+                                )}
+                              </div>
+
                               {dayApts.length > 0 && (
-                                <span className="mt-1 inline-block rounded-full bg-dash-green/10 px-1.5 py-0.5 text-[10px] font-medium text-dash-green">
-                                  {dayApts.length} appts
-                                </span>
+                                <div className="mt-2 flex items-center gap-1">
+                                  {dots.map((s, idx) => (
+                                    <span
+                                      key={idx}
+                                      className={cn(
+                                        "h-1.5 w-1.5 rounded-full",
+                                        statusDotColors[s] || "bg-muted-foreground",
+                                      )}
+                                    />
+                                  ))}
+                                  {dayApts.length > 3 && (
+                                    <span className="text-[10px] text-muted-foreground">+{dayApts.length - 3}</span>
+                                  )}
+                                </div>
                               )}
                             </button>
                           );
@@ -286,6 +360,22 @@ export default function CalendarPage() {
                   </Button>
                 </CardHeader>
                 <CardContent className="space-y-4">
+                  {(() => {
+                    const dt = getAppointmentDateTime(selectedApt);
+                    const isActive =
+                      dt !== null &&
+                      dt <= new Date() &&
+                      !["completed", "cancelled"].includes(selectedApt.status);
+                    if (!isActive) return null;
+                    return (
+                      <div className="rounded-lg border border-dash-green/30 bg-dash-green/5 p-3 text-sm">
+                        <p className="font-medium text-dash-green">Session started</p>
+                        <p className="text-xs text-muted-foreground mt-0.5">
+                          Please write the visit report and submit to complete the appointment.
+                        </p>
+                      </div>
+                    );
+                  })()}
                   <div className="flex items-center justify-center">
                     <div className="flex h-16 w-16 items-center justify-center rounded-full bg-dash-green/10 text-lg font-bold text-dash-green">
                       {selectedApt.patient.name.split(" ").map((n) => n[0]).join("")}
@@ -312,9 +402,14 @@ export default function CalendarPage() {
                   <div className="space-y-2 border-t pt-3">
                     <label className="text-sm font-medium">Doctor Notes</label>
                     <Textarea placeholder="Add notes..." className="text-sm" rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} />
-                    <Button size="sm" className="bg-dash-green hover:bg-dash-green/90 w-full" onClick={handleSaveNotes} disabled={savingNotes}>
+                    <Button
+                      size="sm"
+                      className="bg-dash-green hover:bg-dash-green/90 w-full"
+                      onClick={handleSaveNotes}
+                      disabled={savingNotes || !notes.trim()}
+                    >
                       {savingNotes && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                      Save Notes
+                      {selectedApt.status === "completed" ? "Update Notes" : "Save Notes / Complete Visit"}
                     </Button>
                   </div>
                 </CardContent>

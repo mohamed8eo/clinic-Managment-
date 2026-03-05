@@ -104,6 +104,10 @@ export interface PatientVisit {
   status: string;
   reason: string | null;
   notes: string | null;
+  doctor?: {
+    name: string;
+    specialization: string | null;
+  };
 }
 
 export interface DoctorProfile {

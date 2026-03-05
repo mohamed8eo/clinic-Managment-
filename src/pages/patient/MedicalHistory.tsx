@@ -95,7 +95,7 @@ const MedicalHistory = () => {
                     <p className="text-sm text-muted-foreground"><strong>Reason:</strong> {visit.reasonForVisit}</p>
                   )}
                   {visit.doctorNotes && (
-                    <p className="text-sm text-dash-green"><strong>Doctor Notes:</strong> {visit.doctorNotes}</p>
+                    <p className="text-sm text-dash-green"><strong>Doctor notes:</strong> {visit.doctorNotes}</p>
                   )}
                   {!visit.reasonForVisit && !visit.doctorNotes && (
                     <p className="text-sm text-muted-foreground italic">No additional notes</p>

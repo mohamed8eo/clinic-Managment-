@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { patientService, type Booking } from "@/lib/patient.service";
 import { format, differenceInHours, parseISO } from "date-fns";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import axios from "axios";
 
 type TabFilter = "all" | "upcoming" | "past" | "cancelled";
@@ -36,6 +36,7 @@ const Appointments = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [cancellingId, setCancellingId] = useState<number | null>(null);
+  const navigate = useNavigate();
 
   const fetchBookings = async () => {
     setLoading(true);
@@ -213,14 +214,21 @@ const Appointments = () => {
                       <p className="text-sm text-muted-foreground">Reason: {booking.reasonForVisit}</p>
                     )}
                     {booking.notes && (
-                      <p className="text-sm text-muted-foreground italic">Notes: {booking.notes}</p>
+                      <p className="text-sm text-muted-foreground italic">Doctor notes: {booking.notes}</p>
                     )}
                   </div>
 
                   <div className="flex gap-2 sm:flex-col">
                     {canModify(booking) ? (
                       <>
-                        <Button size="sm" variant="outline" className="text-patient border-patient/30 hover:bg-patient/10">Reschedule</Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="text-patient border-patient/30 hover:bg-patient/10"
+                          onClick={() => navigate(`/patient/appointments/${booking.id}/reschedule`)}
+                        >
+                          Reschedule
+                        </Button>
                         <Button 
                           size="sm" 
                           variant="outline" 

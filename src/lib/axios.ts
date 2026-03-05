@@ -41,33 +41,50 @@ apiClient.interceptors.response.use(
       try {
         const refreshToken = storage.getRefreshToken();
 
-        if (refreshToken) {
-          // Call refresh endpoint
-          const response = await axios.post(
-            `${API_BASE_URL}/auth/refresh`,
-            {},
-            {
-              headers: {
-                Authorization: `Bearer ${refreshToken}`,
-              },
-            },
-          );
-
-          const { accessToken, refreshToken: newRefreshToken } = response.data;
-
-          // Update stored tokens
-          storage.setToken(accessToken);
-          storage.setRefreshToken(newRefreshToken);
-
-          // Retry original request with new token
-          if (originalRequest.headers) {
-            originalRequest.headers.Authorization = `Bearer ${accessToken}`;
-          }
-          return apiClient(originalRequest);
+        if (!refreshToken) {
+          // No refresh token available – treat as logged out
+          storage.clearAll();
+          window.location.href = "/auth?mode=signin";
+          return Promise.reject(error);
         }
+
+        // Call refresh endpoint
+        const response = await axios.post(
+          `${API_BASE_URL}/auth/refresh`,
+          {},
+          {
+            headers: {
+              Authorization: `Bearer ${refreshToken}`,
+            },
+          },
+        );
+
+        const { accessToken, refreshToken: newRefreshToken } = response.data;
+
+        // Update stored tokens
+        storage.setToken(accessToken);
+        // Backend may return null when not rotating refresh token
+        if (typeof newRefreshToken === "string" && newRefreshToken.length > 0) {
+          storage.setRefreshToken(newRefreshToken);
+        }
+
+        // Retry original request with new token
+        if (originalRequest.headers) {
+          originalRequest.headers.Authorization = `Bearer ${accessToken}`;
+        }
+        return apiClient(originalRequest);
       } catch (refreshError) {
-        // Refresh failed, clear storage and redirect to login
-        storage.clearAll();
+        // Only clear stored tokens if backend explicitly rejects the refresh token
+        const status =
+          axios.isAxiosError(refreshError) && refreshError.response
+            ? refreshError.response.status
+            : undefined;
+
+        if (status === 401 || status === 403) {
+          storage.clearAll();
+        }
+
+        // Redirect to login, but avoid unnecessarily wiping tokens on network errors
         window.location.href = "/auth?mode=signin";
         return Promise.reject(refreshError);
       }

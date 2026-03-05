@@ -6,6 +6,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { patientService, type Booking, type CompletePatientInfo } from "@/lib/patient.service";
 import { format, formatDistanceToNow, parseISO } from "date-fns";
+import { toast } from "@/hooks/use-toast";
 
 const healthTips = [
   { icon: "💧", title: "Stay Hydrated", desc: "Drink at least 8 glasses of water daily for optimal health." },
@@ -43,6 +44,22 @@ const Home = () => {
         ]);
         setPatientInfo(infoResponse);
         setUpcomingBookings(bookingsResponse.upcoming.bookings);
+
+        // Simple reminder: show toast if there was an appointment completed within last 24h
+        const now = new Date();
+        const yesterday = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+        const recentCompleted = bookingsResponse.past.bookings.find((b) => {
+          if (b.status !== "completed") return false;
+          const d = parseISO(b.date + "T" + b.rawTime);
+          return d > yesterday && d <= now;
+        });
+
+        if (recentCompleted) {
+          toast({
+            title: "Hope your visit went well",
+            description: `You recently visited ${recentCompleted.doctor.name}. You can review notes in Medical Records.`,
+          });
+        }
       } catch (err) {
         console.error("Failed to fetch data:", err);
         setError("Failed to load dashboard data. Please try again.");
@@ -154,8 +171,17 @@ const Home = () => {
                   <p className="mt-3 text-sm opacity-90">{nextBooking.reasonForVisit}</p>
                 )}
                 <div className="mt-4 flex gap-3">
-                  <Button size="sm" variant="secondary" className="bg-white/20 hover:bg-white/30 text-white border-none">View Details</Button>
-                  <Button size="sm" variant="secondary" className="bg-white/10 hover:bg-white/20 text-white border-white/30">Cancel</Button>
+                  <Button asChild size="sm" variant="secondary" className="bg-white/20 hover:bg-white/30 text-white border-none">
+                    <Link to={`/patient/appointments/${nextBooking.id}`}>View Details</Link>
+                  </Button>
+                  <Button
+                    asChild
+                    size="sm"
+                    variant="secondary"
+                    className="bg-white/10 hover:bg-white/20 text-white border-white/30"
+                  >
+                    <Link to="/patient/appointments">Manage</Link>
+                  </Button>
                 </div>
               </div>
             </Card>

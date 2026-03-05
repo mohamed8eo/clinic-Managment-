@@ -4,6 +4,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { patientService, type Specialization, type Doctor, type TimeSlot } from "@/lib/patient.service";
+import { useLocation } from "react-router-dom";
 import { format, addMonths, subMonths, startOfMonth, endOfMonth, eachDayOfInterval, getDay, isBefore, isToday, isSameDay } from "date-fns";
 import axios from "axios";
 
@@ -38,6 +39,8 @@ const BookAppointment = () => {
   const [calMonth, setCalMonth] = useState(new Date());
   const [bookingCode, setBookingCode] = useState("");
 
+  const location = useLocation();
+
   // API state
   const [specializations, setSpecializations] = useState<Specialization[]>([]);
   const [doctors, setDoctors] = useState<Doctor[]>([]);
@@ -48,7 +51,7 @@ const BookAppointment = () => {
   const [error, setError] = useState<string | null>(null);
   const [doctorUnavailable, setDoctorUnavailable] = useState(false);
 
-  // Fetch specializations on mount
+  // Fetch specializations on mount and optionally preselect from URL
   useEffect(() => {
     const fetchSpecializations = async () => {
       setLoadingSpecs(true);
@@ -56,6 +59,23 @@ const BookAppointment = () => {
       try {
         const response = await patientService.getSpecializations();
         setSpecializations(response.specializations);
+
+        // Preselect specialization / doctor from query params when coming from FindDoctors
+        const params = new URLSearchParams(location.search);
+        const doctorIdParam = params.get("doctorId");
+        const specParam = params.get("spec");
+
+        if (specParam) {
+          setSelectedSpec(specParam);
+        }
+
+        if (doctorIdParam) {
+          const doctorId = Number(doctorIdParam);
+          if (!isNaN(doctorId)) {
+            // We will select the doctor once doctors for this specialization are loaded
+            setSelectedDoctor((prev) => (prev && prev.id === doctorId ? prev : null));
+          }
+        }
       } catch (err) {
         console.error("Failed to fetch specializations:", err);
         setError("Failed to load specializations. Please try again.");
@@ -64,7 +84,7 @@ const BookAppointment = () => {
       }
     };
     fetchSpecializations();
-  }, []);
+  }, [location.search]);
 
   // Fetch doctors when specialization is selected
   useEffect(() => {
@@ -78,6 +98,20 @@ const BookAppointment = () => {
       try {
         const response = await patientService.getDoctorsBySpecialization(selectedSpec);
         setDoctors(response.doctors);
+
+        // If URL provided a doctorId, auto-select that doctor
+        const params = new URLSearchParams(location.search);
+        const doctorIdParam = params.get("doctorId");
+        if (doctorIdParam) {
+          const doctorId = Number(doctorIdParam);
+          if (!isNaN(doctorId)) {
+            const found = response.doctors.find((d) => d.id === doctorId);
+            if (found) {
+              setSelectedDoctor(found);
+              setStep(2); // jump directly to date & time selection
+            }
+          }
+        }
       } catch (err) {
         console.error("Failed to fetch doctors:", err);
         if (axios.isAxiosError(err) && err.response?.status === 404) {
@@ -90,7 +124,7 @@ const BookAppointment = () => {
       }
     };
     fetchDoctors();
-  }, [selectedSpec]);
+  }, [selectedSpec, location.search]);
 
   // Fetch slots when doctor and date are selected
   const fetchSlots = useCallback(async () => {
@@ -240,17 +274,17 @@ const BookAppointment = () => {
   };
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6 animate-fade-in">
+    <div className="w-full max-w-4xl mx-auto space-y-6 animate-fade-in">
       {/* Progress */}
-      <div className="flex items-center justify-between">
+      <div className="flex items-center gap-4 overflow-x-auto pb-2">
         {steps.map((s, i) => (
-          <div key={s} className="flex items-center gap-2">
+          <div key={s} className="flex items-center gap-2 shrink-0">
             <div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold ${
               i < step ? "bg-dash-green text-white" : i === step ? "bg-patient text-white" : "bg-muted text-muted-foreground"
             }`}>
               {i < step ? <Check size={14} /> : i + 1}
             </div>
-            <span className={`text-sm hidden sm:inline ${i === step ? "font-semibold text-foreground" : "text-muted-foreground"}`}>{s}</span>
+            <span className={`text-sm ${i === step ? "font-semibold text-foreground" : "text-muted-foreground"}`}>{s}</span>
             {i < steps.length - 1 && <div className={`w-8 sm:w-16 h-0.5 ${i < step ? "bg-dash-green" : "bg-muted"}`} />}
           </div>
         ))}

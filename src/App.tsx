@@ -24,9 +24,11 @@ import PatientLayout from "./components/patient/PatientLayout";
 import PatientHome from "./pages/patient/Home";
 import PatientAppointments from "./pages/patient/Appointments";
 import BookAppointment from "./pages/patient/BookAppointment";
+import BookingDetails from "./pages/patient/BookingDetails";
 import FindDoctors from "./pages/patient/FindDoctors";
 import MedicalHistory from "./pages/patient/MedicalHistory";
 import PatientSettings from "./pages/patient/PatientSettings";
+import RescheduleAppointment from "./pages/patient/RescheduleAppointment";
 import { AuthGuard } from "./components/auth/AuthGuard";
 import { GuestGuard } from "./components/auth/GuestGuard";
 
@@ -91,6 +93,8 @@ const App = () => (
             >
               <Route index element={<PatientHome />} />
               <Route path="appointments" element={<PatientAppointments />} />
+              <Route path="appointments/:id" element={<BookingDetails />} />
+              <Route path="appointments/:id/reschedule" element={<RescheduleAppointment />} />
               <Route path="book" element={<BookAppointment />} />
               <Route path="doctors" element={<FindDoctors />} />
               <Route path="history" element={<MedicalHistory />} />

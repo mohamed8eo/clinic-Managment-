@@ -4,7 +4,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { patientService, type Doctor, type Specialization } from "@/lib/patient.service";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 
 const FindDoctors = () => {
   const [search, setSearch] = useState("");
@@ -14,6 +14,8 @@ const FindDoctors = () => {
   const [specializations, setSpecializations] = useState<Specialization[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [selectedDoctor, setSelectedDoctor] = useState<Doctor | null>(null);
+  const navigate = useNavigate();
 
   useEffect(() => {
     const fetchData = async () => {
@@ -133,6 +135,59 @@ const FindDoctors = () => {
         )}
       </div>
 
+      {/* Doctor profile modal */}
+      {selectedDoctor && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40">
+          <div className="bg-background rounded-2xl shadow-xl max-w-md w-full mx-4 p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-semibold text-foreground">Doctor Profile</h3>
+              <button
+                className="text-sm text-muted-foreground hover:text-foreground"
+                onClick={() => setSelectedDoctor(null)}
+              >
+                Close
+              </button>
+            </div>
+            <div className="flex items-center gap-3">
+              <div className="w-14 h-14 rounded-full bg-patient/10 text-patient flex items-center justify-center text-lg font-bold">
+                {selectedDoctor.name.split(" ").map((n) => n[0]).join("").slice(0, 2)}
+              </div>
+              <div>
+                <p className="font-semibold text-foreground">{selectedDoctor.name}</p>
+                <span className="text-xs bg-patient/10 text-patient px-2 py-0.5 rounded-full">
+                  {selectedDoctor.specialization}
+                </span>
+              </div>
+            </div>
+            <div className="space-y-2 text-sm text-muted-foreground">
+              <div className="flex items-center gap-2">
+                <Phone size={12} /> {selectedDoctor.phone}
+              </div>
+              <div className="flex items-center gap-2">
+                <Mail size={12} /> {selectedDoctor.email}
+              </div>
+            </div>
+            <div className="flex gap-2">
+              <Button
+                className="flex-1 bg-patient hover:bg-patient/90"
+                onClick={() => {
+                  navigate(`/patient/book?doctorId=${selectedDoctor.id}&spec=${encodeURIComponent(selectedDoctor.specialization)}`);
+                }}
+              >
+                Book Appointment
+              </Button>
+              <Button
+                variant="outline"
+                className="flex-1"
+                onClick={() => setSelectedDoctor(null)}
+              >
+                Close
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Results */}
       {!specFilter ? (
         <Card className="border-none shadow-sm p-10 text-center">
@@ -173,9 +228,26 @@ const FindDoctors = () => {
                 </div>
 
                 <div className="mt-4 flex gap-2">
-                  <Button variant="outline" size="sm" className="flex-1">View Profile</Button>
-                  <Button size="sm" className="flex-1 bg-patient hover:bg-patient/90" asChild>
-                    <Link to="/patient/book">Book Now</Link>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="flex-1"
+                    onClick={() => setSelectedDoctor(doc)}
+                  >
+                    View Profile
+                  </Button>
+                  <Button
+                    size="sm"
+                    className="flex-1 bg-patient hover:bg-patient/90"
+                    onClick={() =>
+                      navigate(
+                        `/patient/book?doctorId=${doc.id}&spec=${encodeURIComponent(
+                          doc.specialization,
+                        )}`,
+                      )
+                    }
+                  >
+                    Book Now
                   </Button>
                 </div>
               </CardContent>

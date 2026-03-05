@@ -65,7 +65,8 @@ const DoctorSignUpForm = ({ onBack, onSuccess }: DoctorSignUpFormProps) => {
   if (!/[A-Z]/.test(form.password)) errors.password = t("validation.passwordUppercase");
   if (!/[a-z]/.test(form.password)) errors.password = t("validation.passwordLowercase");
   if (!/[0-9]/.test(form.password)) errors.password = t("validation.passwordNumber");
-  if (!/[@$!%*?&]/.test(form.password)) errors.password = t("validation.passwordSpecial");
+  // Require at least one non-alphanumeric character as a special character
+  if (!/[^A-Za-z0-9]/.test(form.password)) errors.password = t("validation.passwordSpecial");
   if (!form.phone || form.phone.length < 6)
     errors.phone = t("validation.phoneRequired");
   if (!form.specialization)

@@ -9,11 +9,13 @@ import { motion, AnimatePresence } from "framer-motion";
 import { doctorService, BlockedTime } from "@/lib/doctor.service";
 
 const timeOptions = Array.from({ length: 16 }, (_, i) => {
-  const hour = Math.floor(i / 2) + 9;
+  const hour24 = Math.floor(i / 2) + 9; // 09..16
   const min = i % 2 === 0 ? "00" : "30";
-  const ampm = hour >= 12 ? "PM" : "AM";
-  const h = hour > 12 ? hour - 12 : hour;
-  return `${h}:${min} ${ampm}`;
+  const value = `${hour24.toString().padStart(2, "0")}:${min}`; // HH:mm for backend
+  const ampm = hour24 >= 12 ? "PM" : "AM";
+  const hour12 = hour24 > 12 ? hour24 - 12 : hour24 === 0 ? 12 : hour24;
+  const label = `${hour12}:${min} ${ampm}`;
+  return { value, label };
 });
 
 const reasonChips = ["Vacation", "Conference", "Training", "Personal", "Holiday"];
@@ -52,6 +54,10 @@ export default function BlockTimePage() {
   const handleSubmit = async () => {
     if (!date) { toast({ title: "Please select a date", variant: "destructive" }); return; }
     if (blockType === "specific" && (!startTime || !endTime)) { toast({ title: "Please select time range", variant: "destructive" }); return; }
+    if (blockType === "specific" && startTime && endTime && startTime >= endTime) {
+      toast({ title: "Start time must be before end time", variant: "destructive" });
+      return;
+    }
 
     setSubmitting(true);
     try {
@@ -68,8 +74,13 @@ export default function BlockTimePage() {
       setEndTime("");
       setReason("");
       fetchBlockedTimes();
-    } catch {
-      toast({ title: "Failed to block time", variant: "destructive" });
+    } catch (err: unknown) {
+      let message = "Failed to block time";
+      if (typeof err === "object" && err && "response" in err) {
+        const anyErr = err as any;
+        message = anyErr?.response?.data?.message || message;
+      }
+      toast({ title: message, variant: "destructive" });
     } finally {
       setSubmitting(false);
     }
@@ -128,14 +139,14 @@ export default function BlockTimePage() {
                 <label className="mb-1.5 block text-sm font-medium">Start Time</label>
                 <select className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm" value={startTime} onChange={(e) => setStartTime(e.target.value)}>
                   <option value="">Select</option>
-                  {timeOptions.map((t) => <option key={t} value={t}>{t}</option>)}
+                  {timeOptions.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
                 </select>
               </div>
               <div>
                 <label className="mb-1.5 block text-sm font-medium">End Time</label>
                 <select className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm" value={endTime} onChange={(e) => setEndTime(e.target.value)}>
                   <option value="">Select</option>
-                  {timeOptions.map((t) => <option key={t} value={t}>{t}</option>)}
+                  {timeOptions.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
                 </select>
               </div>
             </motion.div>
